@@ -229,3 +229,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+### pstack-pptx working files
+*.[pP][pP][tT][xX]
+*.pdf
+slide-*.png
+.pptx-review/
+pptx-rules.md
+*.approved.sha256

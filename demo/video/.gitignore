@@ -1,0 +1,6 @@
+node_modules/
+out/*
+!out/pstack-pptx-demo.mp4
+!public/slides/slide-[1-8].png
+.remotion/
+*.log
