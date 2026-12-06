@@ -3,11 +3,11 @@ import { Film } from "./Film";
 
 export const RemotionRoot = () => (
   <Composition
-    id="SlideReview"
-    width={1280}
-    height={720}
-    fps={24}
-    durationInFrames={1440}
+    id="NankuruIntro"
+    width={1920}
+    height={1080}
+    fps={30}
+    durationInFrames={2160}
     component={Film}
   />
 );

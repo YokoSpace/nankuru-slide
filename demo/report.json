@@ -11,12 +11,19 @@
     8
   ],
   "rendered_pages": 8,
-  "rules_sha256": "2a8389b1034427dff03da6236f1991babba668d33b1c208803aca6457337bb11",
+  "rules_sha256": "61c82c50dd89e2144440b0b48a034b22992017a32c2ccfcf6a3de6d3a2c63be6",
   "decision_provider": "gemini",
   "decision_model": "gemini-decision-1",
   "auto_pass": 0.8,
   "detail_provider": "gemini",
   "detail_model": "gemini-3.8-flash",
+  "usage": {
+    "decision_calls": 8,
+    "decision_input_tokens": 11264,
+    "detail_calls": 4,
+    "detail_input_tokens": 4989,
+    "detail_output_tokens": 1223
+  },
   "checks": [
     {
       "slide": 1,
@@ -30,14 +37,11 @@
     {
       "slide": 1,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.7760731212309825,
-      "stage": "detail",
-      "verdict": "pass",
-      "location": "スライド右下",
-      "evidence": "右下に「01」とページ番号の数字が表示されている。",
-      "fix": ""
+      "pass_probability": 0.8782444151411564,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 1,
@@ -48,7 +52,7 @@
       "stage": "detail",
       "verdict": "pass",
       "location": "スライド全体",
-      "evidence": "「［会場名を入力］」などの未入力プレースホルダーは見当たらない。",
+      "evidence": "「［会場名を入力］」などの未入力プレースホルダーは見当たらず、すべてのテキスト要素に固有の文言が入力されている。",
       "fix": ""
     },
     {
@@ -59,21 +63,18 @@
       "pass_probability": 0.15389893218672854,
       "stage": "detail",
       "verdict": "fail",
-      "location": "中央左寄りの見出しおよび本文",
-      "evidence": "「予約の流れを Check する」「窓口の案内を Update する。」と、日本語で表せる一般語が英語（Check、Update）のまま混ざっている。",
-      "fix": "「Check」を「確認」、「Update」を「更新」などの日本語に修正する。"
+      "location": "中央の見出しおよびその下の本文",
+      "evidence": "「予約の流れを Check する」「窓口の案内を Update する。」と、日本語で表現できる一般語が英単語（Check, Update）のまま混ざっている。",
+      "fix": "「Check」を「確認」、「Update」を「更新」などの日本語に変更する。"
     },
     {
       "slide": 2,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.7742426935803552,
-      "stage": "detail",
-      "verdict": "pass",
-      "location": "スライド右下",
-      "evidence": "右下に「02」とページ番号の数字が表示されている。",
-      "fix": ""
+      "pass_probability": 0.8532630973147809,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 2,
@@ -83,8 +84,8 @@
       "pass_probability": 0.7775165161138727,
       "stage": "detail",
       "verdict": "pass",
-      "location": "スライド全体",
-      "evidence": "「［会場名を入力］」のような未入力のプレースホルダーは見当たらない。",
+      "location": "",
+      "evidence": "作成者向けの未入力プレースホルダーは残っていない。",
       "fix": ""
     },
     {
@@ -99,14 +100,11 @@
     {
       "slide": 3,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.6408960731513509,
-      "stage": "detail",
-      "verdict": "uncertain",
-      "location": "スライド右下",
-      "evidence": "本スライドの右下には「03」とページ番号が表示されているが、単一ページのみの提示であるため表紙を含む全ページにページ番号があるかは確認できない。",
-      "fix": ""
+      "pass_probability": 0.8353184031346637,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 3,
@@ -129,14 +127,11 @@
     {
       "slide": 4,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.7608674007998719,
-      "stage": "detail",
-      "verdict": "uncertain",
-      "location": "スライド右下",
-      "evidence": "表示されているスライドの右下には「04」とページ番号の数字が見えるが、単一のスライド画像のため表紙を含む全ページで表示されているかは確認できない。",
-      "fix": ""
+      "pass_probability": 0.8819047332693498,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 4,
@@ -159,14 +154,14 @@
     {
       "slide": 5,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.09631173018808947,
+      "pass_probability": 0.14048094709896128,
       "stage": "detail",
       "verdict": "fail",
       "location": "スライド右下",
       "evidence": "スライドの右下にページ番号の数字が表示されていない",
-      "fix": "スライドの右下にページ番号を追加する"
+      "fix": "右下にページ番号を挿入する"
     },
     {
       "slide": 5,
@@ -189,14 +184,11 @@
     {
       "slide": 6,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.7988099261428078,
-      "stage": "detail",
-      "verdict": "uncertain",
-      "location": "スライド右下",
-      "evidence": "表示されているスライドの右下には「06」とページ番号が見えるが、1ページ分しか提示されておらず表紙を含む全ページの状態は画像だけでは確認できない。",
-      "fix": ""
+      "pass_probability": 0.8710497725062608,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 6,
@@ -206,9 +198,9 @@
       "pass_probability": 0.08629333545614638,
       "stage": "detail",
       "verdict": "fail",
-      "location": "中央左「開催場所： [会場名を入力]」",
-      "evidence": "「[会場名を入力]」という作成者向けの未入力プレースホルダーが紙面に残っている。",
-      "fix": "「[会場名を入力]」を実際の開催場所の名称に置き換えるか削除する。"
+      "location": "スライド中央左側",
+      "evidence": "「開催場所： [会場名を入力]」という作成者向けの未入力プレースホルダーが残っている",
+      "fix": "「[会場名を入力]」を実際の会場名に書き換える。"
     },
     {
       "slide": 7,
@@ -222,14 +214,11 @@
     {
       "slide": 7,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.7410834606415918,
-      "stage": "detail",
-      "verdict": "uncertain",
-      "location": "スライド右下",
-      "evidence": "表示されているスライドの右下には「07」とページ番号が見えるが、単一のスライドしか提示されていないため、表紙を含む全ページにページ番号があるかは画像だけでは判断できない。",
-      "fix": ""
+      "pass_probability": 0.8480119752308448,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 7,
@@ -252,14 +241,11 @@
     {
       "slide": 8,
       "id": "r2",
-      "rule": "表紙を含む全ページで、スライドの右下にページ番号の数字が見える。",
+      "rule": "このスライドの右下に、ページ番号の数字が見える。",
       "severity": "error",
-      "pass_probability": 0.7290790794051701,
-      "stage": "detail",
-      "verdict": "uncertain",
-      "location": "スライド右下",
-      "evidence": "表示されているスライドの右下には「08」とページ番号が表示されていますが、単一スライドのみの提示のため、表紙を含む全ページにページ番号があるかは画像だけでは確認できません。",
-      "fix": ""
+      "pass_probability": 0.8778484417941084,
+      "stage": "decision",
+      "verdict": "pass"
     },
     {
       "slide": 8,

@@ -1,4 +1,4 @@
-# pstack-pptx の導入
+# nankuru の導入
 
 **おすすめはGeminiです。** Googleのキー1本で、一次判定と、疑わしい箇所の位置・根拠・修正案まで取得できます。Googleの設定をせずに試したい方は、[OpenCodeの無料Jev](#opencodeの無料jevで試す)を選んでください。
 
@@ -13,20 +13,20 @@
 この版のリポジトリを開いたAIエージェントに、次をそのまま渡せます。
 
 ```text
-この作業環境に pstack-pptx を導入してください。まず skills/pstack-pptx/SKILL.md と
-references/setup-ja.md（SKILL.mdからの相対パス）を読んでください。
-使いたい経路を「おすすめのGemini」「OpenCodeの無料Jev」「TypeSafe直結」から聞いてください。
-選んだ経路だけを設定してください。キーの値をチャットで聞いたり、表示・記録したりしないでください。
-キー発行と入力が必要なところだけ私に引き継いでください。課金・自動チャージは有効にしないでください。
-uvと変換ツールを確認してください。Pythonの依存は作業用の仮想環境に uv pip install で
-入れてください。システムのPythonは変更しないでください。Geminiの実行だけならPillowは不要です。
-このSkillのディレクトリ一式を、このエージェントが読める場所に登録してください。
-同名の既存Skillが違う内容なら上書きしないでください。
-まず check --help と同梱のオフラインテストで確認し、使える起動コマンドを教えてください。
-テストに実資料やAPIキーは不要です。資料の送信は、対象ページ・送信先・ルールを私が確認してからにしてください。
+この作業環境に nankuru を導入してください。
+https://github.com/YokoSpace/nankuru-slide の skills/ にある nankuru、nankuru-setup、
+nankuru-test、nankuru-make の4フォルダを、このエージェントが読めるSkillの場所に
+同じ階層で置いてください。同名の既存Skillが違う内容なら上書きせず、私に聞いてください。
+次に nankuru/references/setup-ja.md を読み、python3 nankuru/scripts/nankuru.py doctor を
+実行して、NGの項目だけを直してください。
+使う経路を「おすすめのGemini」「OpenCodeの無料Jev」「TypeSafe直結」から私に聞き、選んだ経路だけ設定してください。
+キーの値をチャットで聞いたり、表示・記録したりしないでください。キーの発行と入力だけ私に任せてください。
+課金や自動チャージは有効にしないでください。
+Pythonの依存は uv で作業用の仮想環境に入れ、システムのPythonは変更しないでください。
+最後に同梱のオフラインテストを実行し、doctor の結果と「/nankuru テストして」で使えることを教えてください。
 ```
 
-手作業なら、`SKILL.md` と同じディレクトリにある `scripts/`、`references/`、`tests/` をまとめて配置します。リポジトリのラッパーなしでも `python3 "$SKILL/scripts/review.py" check --help` で使えます。`SKILL` には配置したディレクトリの絶対パスを指定してください。ヘルプに `--provider` がなければ旧版です。
+手作業なら、4フォルダを同じ階層に置きます。`nankuru-setup` などの3つは `../nankuru` のスクリプトを使うため、`nankuru` だけ欠けると動きません。以下の `SKILL` には `nankuru` フォルダの絶対パスを指定してください。
 
 ## uvでローカル環境を準備する
 
@@ -41,7 +41,7 @@ source .venv/bin/activate
 command -v pdftoppm >/dev/null || uv pip install --python "$VIRTUAL_ENV/bin/python" pymupdf
 # Jevの利用またはテスト一式の実行時だけ
 uv pip install --python "$VIRTUAL_ENV/bin/python" Pillow
-python "$SKILL/scripts/review.py" check --help
+python "$SKILL/scripts/nankuru.py" doctor
 python -B -m unittest discover -s "$SKILL/tests" -v
 ```
 
@@ -49,7 +49,7 @@ python -B -m unittest discover -s "$SKILL/tests" -v
 
 1. [Google AI StudioのAPI Keys](https://aistudio.google.com/api-keys)にログインし、**Create API key** を選びます。利用するGoogle Cloudプロジェクトを選択してください。見当たらなければ、[Googleのキー設定手順](https://ai.google.dev/gemini-api/docs/api-key)に従ってプロジェクトを作成またはインポートします。
 2. キーを `GEMINI_API_KEY` として**実行する端末**に設定します。既に設定済みならこの手順は不要です。キーはAIとの会話に貼らないでください。利用枠・課金条件はプロジェクトとモデルによって異なります。
-3. 承認済みのルールで `./pstack-pptx-test deck.pptx .pptx-review/pptx-rules.md --page 1` を実行します。プロバイダー指定を省くとGeminiです。
+3. 承認済みのルールで `./nankuru check deck.pptx nankuru-work/rules.md --page 1` を実行します。プロバイダー指定を省くとGeminiです。
 
 キーを履歴に残さず、今の **zsh** セッションだけで使う例です。他のプロバイダーでは変数名をそれぞれ置き換えてください。
 
@@ -65,7 +65,7 @@ export GEMINI_API_KEY
 3. ルールを承認した後、次のように **`--provider opencode-free`** を指定します。対象ページのPNGとルール文はOpenCode経由でJevに届きます。無料枠が使えない場合はエラーで停止し、有料モデルへは切り替えません。
 
 ```sh
-./pstack-pptx-test deck.pptx .pptx-review/pptx-rules.md --provider opencode-free --page 1
+./nankuru check deck.pptx nankuru-work/rules.md --provider opencode-free --page 1
 ```
 
 確率がしきい値未満なら `REVIEW`（終了コード `3`）です。これは不合格でも通信失敗でもありません。該当ページを目視してください。Jevに位置や修正案の文章は生成させません。
@@ -75,7 +75,7 @@ export GEMINI_API_KEY
 [TypeSafe Console の Keys](https://console.typesafe.ai/keys) からキーを発行し、`TYPESAFE_API_KEY` に設定します。利用料金とクレジット残高を確認してください。画像入力は[TypeSafeのプレビュー機能](https://docs.typesafe.ai/images)です。
 
 ```sh
-./pstack-pptx-test deck.pptx .pptx-review/pptx-rules.md --provider typesafe --page 1
+./nankuru check deck.pptx nankuru-work/rules.md --provider typesafe --page 1
 ```
 
 どちらのJev経路でも、**疑わしいページだけGeminiにも送ってよい場合**は `GEMINI_API_KEY` を別途設定し、`--detail gemini` を追加します。この二次判定にはGoogle側の利用枠・料金が適用されます。Googleのキーが設定されているだけでは実行しません。

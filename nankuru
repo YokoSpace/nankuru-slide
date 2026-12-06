@@ -1,4 +1,4 @@
 #!/bin/bash
 set -euo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec python3 "$dir/skills/pstack-pptx/scripts/review.py" check "$@"
+exec python3 "$dir/skills/nankuru/scripts/nankuru.py" "$@"

@@ -1,8 +1,10 @@
 {
-  "name": "pstack-pptx-demo-video",
+  "name": "nankuru-intro-video",
   "private": true,
   "scripts": {
-    "render": "remotion render src/index.jsx SlideReview out/pstack-pptx-demo.mp4 --codec=h264 --pixel-format=yuv420p"
+    "render": "remotion render src/index.jsx NankuruIntro out/nankuru-intro.mp4 --codec=h264 --pixel-format=yuv420p",
+    "still:hero": "remotion still src/index.jsx NankuruIntro ../../docs/hero.png --frame=1230",
+    "still:result": "remotion still src/index.jsx NankuruIntro ../../docs/result.png --frame=1950"
   },
   "dependencies": {
     "@remotion/cli": "4.0.548",

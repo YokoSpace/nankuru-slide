@@ -237,3 +237,5 @@ slide-*.png
 .pptx-review/
 pptx-rules.md
 *.approved.sha256
+nankuru-work/
+Proceeding.html

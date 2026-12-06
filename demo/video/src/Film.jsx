@@ -11,16 +11,30 @@ import {
 } from "remotion";
 import { Audio } from "@remotion/media";
 
-const FPS = 24;
+const FPS = 30;
 const FONT =
   "'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-serif";
-const PAPER = "#f7f2e7";
-const CARD = "#fffdf6";
-const CHARCOAL = "#2e3134";
-const TEAL = "#155e63";
-const PENCIL = "#c73e1d";
+const BG = "#101214";
+const TXT = "#F4F1EA";
+const SUB = "#9BA1A6";
+const MINT = "#5FD3A6";
+const AMBER = "#F2A541";
+const RED = "#E5484D";
+const TNUM = { fontVariantNumeric: "tabular-nums" };
 
-const ease = (frame, start, dur = 12) =>
+// 実測レポート（demo/report.json）の確率を2桁表示用に丸めたもの
+const CHECKS = [
+  { s: 1, r: "r1", p: 0.87 }, { s: 1, r: "r2", p: 0.88 }, { s: 1, r: "r3", p: 0.73, verdict: "pass" },
+  { s: 2, r: "r1", p: 0.15, verdict: "fail" }, { s: 2, r: "r2", p: 0.85 }, { s: 2, r: "r3", p: 0.78, verdict: "pass" },
+  { s: 3, r: "r1", p: 0.80 }, { s: 3, r: "r2", p: 0.84 }, { s: 3, r: "r3", p: 0.82 },
+  { s: 4, r: "r1", p: 0.85 }, { s: 4, r: "r2", p: 0.88 }, { s: 4, r: "r3", p: 0.82 },
+  { s: 5, r: "r1", p: 0.86 }, { s: 5, r: "r2", p: 0.14, verdict: "fail" }, { s: 5, r: "r3", p: 0.81 },
+  { s: 6, r: "r1", p: 0.86 }, { s: 6, r: "r2", p: 0.87 }, { s: 6, r: "r3", p: 0.09, verdict: "fail" },
+  { s: 7, r: "r1", p: 0.85 }, { s: 7, r: "r2", p: 0.85 }, { s: 7, r: "r3", p: 0.80 },
+  { s: 8, r: "r1", p: 0.86 }, { s: 8, r: "r2", p: 0.88 }, { s: 8, r: "r3", p: 0.80 },
+];
+
+const ease = (frame, start, dur = 10) =>
   interpolate(frame, [start, start + dur], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
@@ -30,638 +44,670 @@ const ease = (frame, start, dur = 12) =>
 const pop = (frame, start) =>
   spring({ frame: Math.max(0, frame - start), fps: FPS, config: { damping: 200 } });
 
-const Paper = ({ children }) => (
-  <AbsoluteFill style={{ background: PAPER, fontFamily: FONT }}>
-    <div
-      style={{ position: "absolute", top: 0, left: 0, right: 0, height: 10, background: PENCIL }}
-    />
+const Stage = ({ children }) => (
+  <AbsoluteFill style={{ background: BG, fontFamily: FONT, color: TXT }}>
     {children}
   </AbsoluteFill>
 );
 
-const Still = ({ src, x, y, w, opacity = 1, scale = 1, origin = "50% 50%", children }) => (
+const Sub = ({ children, delay = 0 }) => {
+  const frame = useCurrentFrame();
+  const o = ease(frame, delay, 8);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        padding: "20px 120px 34px",
+        textAlign: "center",
+        fontSize: 30,
+        lineHeight: 1.5,
+        color: TXT,
+        background: "linear-gradient(transparent, rgba(10,12,14,0.94) 32%)",
+        opacity: o,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+const Voice = ({ file, from }) => (
+  <Sequence from={from} layout="none">
+    <Audio src={staticFile(`voice/${file}`)} />
+  </Sequence>
+);
+
+const SlideCard = ({ src, w, style = {}, children }) => (
   <div
     style={{
       position: "absolute",
-      left: x,
-      top: y,
       width: w,
-      background: "#ffffff",
-      padding: 10,
-      boxShadow: "0 12px 32px rgba(46,49,52,0.20)",
-      opacity,
-      scale,
-      transformOrigin: origin,
+      background: "#0b0d0e",
+      borderRadius: 10,
+      padding: 6,
+      boxShadow: "0 14px 40px rgba(0,0,0,0.55)",
+      border: "1px solid #26292c",
+      ...style,
     }}
   >
-    <Img src={staticFile(src)} style={{ width: "100%", display: "block" }} />
+    <Img src={staticFile(src)} style={{ width: "100%", display: "block", borderRadius: 6 }} />
     {children}
   </div>
 );
 
-const Tab = ({ children, color, delay = 0, style = {} }) => {
+const Tag = ({ children, color = MINT, style = {} }) => (
+  <span
+    style={{
+      display: "inline-block",
+      background: `${color}1f`,
+      border: `2px solid ${color}`,
+      color,
+      borderRadius: 10,
+      padding: "8px 18px",
+      fontSize: 30,
+      fontWeight: 700,
+      ...style,
+    }}
+  >
+    {children}
+  </span>
+);
+
+const FadeIn = ({ delay = 14, style = {}, children }) => {
   const frame = useCurrentFrame();
-  const p = pop(frame, delay);
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: -18,
-        right: 14,
-        ...style,
-        opacity: p,
-        translate: `0px ${(1 - p) * 10}px`,
-        background: color,
-        color: "#fffdf6",
-        borderRadius: 8,
-        padding: "8px 16px",
-        fontSize: 26,
-        fontWeight: 700,
-      }}
-    >
+    <div style={{ position: "absolute", opacity: ease(frame, delay, 10), ...style }}>
       {children}
     </div>
   );
 };
 
-const Pencil = ({ x, y, w, delay = 0 }) => {
-  const frame = useCurrentFrame();
-  const p = pop(frame, delay);
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left: x,
-        top: y,
-        width: `${w * p}%`,
-        height: 8,
-        borderRadius: 4,
-        background: PENCIL,
-        opacity: 0.9,
-        rotate: "-1.4deg",
-      }}
-    />
-  );
-};
+// ---- Scene 1: hook ---------------------------------------------------------
 
-const Cap = ({ children, delay = 8 }) => {
+const SceneHook = () => {
   const frame = useCurrentFrame();
-  const o = ease(frame, delay, 10);
+  const cw = 190;
+  const gap = 26;
+  const total = 8 * cw + 7 * gap;
+  const x0 = (1920 - total) / 2;
   return (
-    <div
-      style={{
-        position: "absolute",
-        left: 60,
-        bottom: 36,
-        opacity: o,
-        translate: `0px ${(1 - o) * 14}px`,
-        background: "rgba(255,253,246,0.96)",
-        border: `2px solid ${CHARCOAL}`,
-        borderRadius: 10,
-        padding: "10px 22px",
-        fontSize: 30,
-        fontWeight: 700,
-        color: CHARCOAL,
-      }}
-    >
-      {children}
-    </div>
-  );
-};
-
-const SceneOpen = () => {
-  const frame = useCurrentFrame();
-  const o1 = ease(frame, 6);
-  const o2 = ease(frame, 34);
-  const o3 = ease(frame, 80);
-  return (
-    <Paper>
+    <Stage>
       <div
         style={{
           position: "absolute",
-          left: 60,
-          top: 150,
-          fontSize: 86,
-          fontWeight: 700,
-          color: CHARCOAL,
-          opacity: o1,
-          translate: `0px ${(1 - o1) * 24}px`,
+          top: 170,
+          left: 0,
+          right: 0,
+          textAlign: "center",
+          fontSize: 76,
+          fontWeight: 800,
+          lineHeight: 1.45,
+          opacity: ease(frame, 6, 12),
+          translate: `0 ${(1 - ease(frame, 6, 12)) * 30}px`,
         }}
       >
-        英語なら、全部直す？
+        スライドの見た目チェック、
+        <br />
+        AIに講評させていませんか？
       </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          top: 296,
-          fontSize: 48,
-          fontWeight: 700,
-          color: TEAL,
-          opacity: o2,
-          translate: `0px ${(1 - o2) * 20}px`,
-        }}
-      >
-        8枚の図書館資料で試す
-      </div>
-      <div style={{ position: "absolute", left: 60, bottom: 148, display: "flex", gap: 14 }}>
-        {Array.from({ length: 8 }, (_, i) => {
-          const p = ease(frame, 52 + i * 5, 10);
-          return (
-            <div
-              key={i}
-              style={{
-                width: 126,
-                opacity: p,
-                translate: `0px ${(1 - p) * 30}px`,
-                background: "#fff",
-                padding: 4,
-                boxShadow: "0 6px 14px rgba(46,49,52,0.18)",
-              }}
-            >
-              <Img src={staticFile(`slides/slide-${i + 1}.png`)} style={{ width: "100%", display: "block" }} />
-            </div>
-          );
-        })}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          bottom: 66,
-          fontSize: 28,
-          color: TEAL,
-          fontWeight: 700,
-          opacity: o3,
-        }}
-      >
-        専門用語以外の英語を無駄に使わない
-      </div>
-    </Paper>
-  );
-};
-
-const SceneRules = () => {
-  const frame = useCurrentFrame();
-  const rules = ["英語の使い分け", "右下のページ番号", "未入力文言"];
-  return (
-    <Paper>
-      <div style={{ position: "absolute", left: 60, top: 52, opacity: ease(frame, 4, 8) }}>
-        <span
-          style={{
-            background: TEAL,
-            color: "#fffdf6",
-            borderRadius: 8,
-            padding: "10px 20px",
-            fontSize: 32,
-            fontWeight: 700,
-          }}
-        >
-          8枚 × 3ルール
-        </span>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          top: 128,
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 264px)",
-          gap: 16,
-        }}
-      >
-        {Array.from({ length: 8 }, (_, i) => {
-          const p = ease(frame, 10 + i * 6, 10);
-          return (
-            <div
-              key={i}
-              style={{
-                opacity: p,
-                translate: `0px ${(1 - p) * 26}px`,
-                background: "#fff",
-                padding: 5,
-                boxShadow: "0 8px 18px rgba(46,49,52,0.16)",
-              }}
-            >
-              <Img src={staticFile(`slides/slide-${i + 1}.png`)} style={{ width: "100%", display: "block" }} />
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ position: "absolute", left: 60, top: 520, display: "flex", gap: 18 }}>
-        {rules.map((t, i) => {
-          const p = pop(frame, 60 + i * 14);
-          return (
-            <div
-              key={t}
-              style={{
-                width: 350,
-                opacity: p,
-                translate: `0px ${(1 - p) * 18}px`,
-                background: CARD,
-                borderLeft: `8px solid ${TEAL}`,
-                borderRadius: 8,
-                padding: "18px 20px",
-                fontSize: 30,
-                fontWeight: 700,
-                color: CHARCOAL,
-                boxShadow: "0 6px 16px rgba(46,49,52,0.10)",
-              }}
-            >
-              {t}
-            </div>
-          );
-        })}
-      </div>
-      <Cap delay={96}>一次判定 → 疑わしい項目だけ詳しく</Cap>
-    </Paper>
-  );
-};
-
-const ScenePair = () => {
-  const frame = useCurrentFrame();
-  const swap = ease(frame, 150, 18);
-  const verdict = frame < 150;
-  return (
-    <Paper>
-      <Still src="slides/slide-2.png" x={60} y={110} w={680} opacity={1 - swap}>
-        <Tab color={PENCIL} delay={14}>
-          2枚目：表記違反
-        </Tab>
-        <Pencil x="25.5%" y="46.5%" w={12} delay={42} />
-        <Pencil x="20.5%" y="63%" w={8} delay={72} />
-      </Still>
-      <Still src="slides/slide-4.png" x={60} y={110} w={680} opacity={swap}>
-        <Tab color={TEAL} delay={160}>
-          4枚目：表記は合格
-        </Tab>
-      </Still>
-      <div style={{ position: "absolute", left: 800, top: 150, width: 420 }}>
-        {[
-          ["Check", "確認"],
-          ["Update", "更新"],
-        ].map(([from, to], i) => {
-          const p = ease(frame, 46 + i * 34, 14);
-          return (
-            <div
-              key={from}
-              style={{
-                opacity: p,
-                translate: `0px ${(1 - p) * 20}px`,
-                display: "flex",
-                alignItems: "baseline",
-                gap: 16,
-                marginBottom: 34,
-                fontSize: 48,
-                fontWeight: 700,
-              }}
-            >
-              <span style={{ color: PENCIL, textDecoration: "line-through" }}>{from}</span>
-              <span style={{ color: CHARCOAL, fontSize: 40 }}>→</span>
-              <span style={{ color: TEAL }}>{to}</span>
-            </div>
-          );
-        })}
-        <div
-          style={{
-            marginTop: 10,
-            fontSize: 30,
-            fontWeight: 700,
-            color: verdict ? PENCIL : TEAL,
-            opacity: ease(frame, 110, 12),
-          }}
-        >
-          {verdict ? "表記違反として検出" : "言い換え後は合格"}
-        </div>
-      </div>
-      <Cap delay={10}>{verdict ? "2枚目：表記違反" : "4枚目：表記は合格"}</Cap>
-    </Paper>
-  );
-};
-
-const SceneTech = () => {
-  const frame = useCurrentFrame();
-  const z = interpolate(frame, [14, 176], [1, 1.45], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.bezier(0.4, 0, 0.2, 1),
-  });
-  return (
-    <Paper>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          top: 90,
-          width: 860,
-          height: 484,
-          overflow: "hidden",
-          boxShadow: "0 12px 32px rgba(46,49,52,0.20)",
-        }}
-      >
-        <Still src="slides/slide-3.png" x={0} y={0} w={840} scale={z} origin="30% 38%" />
-      </div>
-      {[
-        ["QRコード", 150, 60],
-        ["API", 236, 88],
-      ].map(([t, y, delay]) => {
-        const p = pop(frame, delay);
+      {Array.from({ length: 8 }, (_, i) => {
+        const p = ease(frame, 30 + i * 8, 14);
+        const x = x0 + i * (cw + gap);
+        const cx = 1920 / 2 - cw / 2;
         return (
-          <div
-            key={t}
+          <SlideCard
+            key={i}
+            src={`slides/slide-${i + 1}.png`}
+            w={cw}
             style={{
-              position: "absolute",
-              left: 960,
-              top: y,
+              left: cx + (x - cx) * p,
+              top: 620 + (1 - p) * 240,
               opacity: p,
-              scale: 0.7 + p * 0.3,
-              background: CARD,
-              border: `3px solid ${TEAL}`,
-              borderRadius: 10,
-              padding: "12px 26px",
-              fontSize: 40,
-              fontWeight: 700,
-              color: TEAL,
-              boxShadow: "0 8px 18px rgba(46,49,52,0.12)",
+              rotate: `${(1 - p) * (i - 3.5) * 4}deg`,
             }}
-          >
-            {t}
+          />
+        );
+      })}
+      <Sub delay={30}>AIが作ったスライド、見た目のチェックはどうしていますか。</Sub>
+    </Stage>
+  );
+};
+
+// ---- Scene 2: prose for every page ----------------------------------------
+
+const SceneProse = () => {
+  const frame = useCurrentFrame();
+  const tokens = Math.round(
+    interpolate(frame, [40, 260], [0, 3677], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.3, 0, 0.2, 1),
+    })
+  );
+  return (
+    <Stage>
+      <div style={{ position: "absolute", top: 70, left: 100, opacity: ease(frame, 4, 10) }}>
+        <Tag color={AMBER} style={{ fontSize: 40, padding: "14px 26px" }}>
+          Flashで全ページ講評
+        </Tag>
+      </div>
+      {Array.from({ length: 8 }, (_, i) => {
+        const p = ease(frame, 20 + i * 14, 12);
+        const y = 190 + i * 88;
+        return (
+          <div key={i} style={{ position: "absolute", left: 100, top: y, display: "flex", alignItems: "center", gap: 24 }}>
+            <SlideCard src={`slides/slide-${i + 1}.png`} w={120} style={{ position: "relative", padding: 3 }} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+              {[0.62, 0.42, 0.3].map((w, j) => (
+                <div
+                  key={j}
+                  style={{
+                    width: 620 * w * p,
+                    height: 13,
+                    borderRadius: 6,
+                    background: `linear-gradient(90deg, ${AMBER}66, ${AMBER}2e)`,
+                  }}
+                />
+              ))}
+            </div>
           </div>
         );
       })}
-      <Cap delay={16}>3枚目：専門用語は違反にしない</Cap>
-    </Paper>
-  );
-};
-
-const BeatReturn = () => {
-  const frame = useCurrentFrame();
-  const z = interpolate(frame, [8, 112], [1, 1.8], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.bezier(0.4, 0, 0.2, 1),
-  });
-  const ring = ease(frame, 46, 12);
-  return (
-    <Paper>
+      <div style={{ position: "absolute", right: 120, top: 330, textAlign: "right" }}>
+        <div style={{ fontSize: 34, color: SUB, fontWeight: 600 }}>出力トークン</div>
+        <div style={{ fontSize: 150, fontWeight: 800, color: AMBER, ...TNUM }}>
+          {tokens.toLocaleString()}
+        </div>
+      </div>
       <div
         style={{
           position: "absolute",
-          left: 110,
-          top: 80,
-          width: 800,
-          height: 450,
-          overflow: "hidden",
-          boxShadow: "0 12px 32px rgba(46,49,52,0.20)",
+          right: 120,
+          top: 560,
+          width: 560,
+          textAlign: "right",
+          fontSize: 40,
+          fontWeight: 700,
+          lineHeight: 1.5,
+          color: TXT,
+          opacity: ease(frame, 200, 14),
         }}
       >
-        <Still src="slides/slide-5.png" x={0} y={0} w={780} scale={z} origin="91% 86%" />
+        問題のないページにも、
+        <br />
+        毎回文章を書かせている
+      </div>
+      <Sub delay={20}>画像を読めるAIに全ページを見せると、問題のないページにも、毎回講評を書かせることになります。</Sub>
+    </Stage>
+  );
+};
+
+// ---- Scene 3: decision only ------------------------------------------------
+
+const Dial = ({ p, delay = 0 }) => {
+  const frame = useCurrentFrame();
+  const v = ease(frame, delay, 18) * p;
+  const r = 96;
+  const circ = 2 * Math.PI * r;
+  return (
+    <div style={{ position: "relative", width: 240, height: 240 }}>
+      <svg width={240} height={240} style={{ rotate: "-90deg" }}>
+        <circle cx={120} cy={120} r={r} fill="none" stroke="#2a2e31" strokeWidth={16} />
+        <circle
+          cx={120}
+          cy={120}
+          r={r}
+          fill="none"
+          stroke={MINT}
+          strokeWidth={16}
+          strokeLinecap="round"
+          strokeDasharray={`${circ * v} ${circ}`}
+        />
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 64,
+          fontWeight: 800,
+          color: TXT,
+          ...TNUM,
+        }}
+      >
+        {v.toFixed(2)}
+      </div>
+    </div>
+  );
+};
+
+const SceneIdea = () => {
+  const frame = useCurrentFrame();
+  return (
+    <Stage>
+      <SlideCard src="slides/slide-2.png" w={820} style={{ left: 90, top: 230 }} />
+      <div style={{ position: "absolute", left: 90, top: 770, display: "flex", gap: 18, opacity: ease(frame, 210, 12) }}>
+        <Tag style={{ fontSize: 30 }}>Decision 入力 $0.10</Tag>
+        <Tag color={AMBER} style={{ fontSize: 30 }}>Flash 入力 $0.75・出力 $3.75</Tag>
+      </div>
+      <div style={{ position: "absolute", left: 90, top: 845, fontSize: 24, color: SUB, opacity: ease(frame, 220, 10) }}>
+        100万トークンあたり（有料枠）
+      </div>
+      <div style={{ position: "absolute", left: 960, top: 130, opacity: ease(frame, 10, 10) }}>
+        <Tag style={{ fontSize: 34 }}>ルール：専門用語以外の英語を使わない</Tag>
+      </div>
+      <div style={{ position: "absolute", left: 960, top: 250, display: "flex", gap: 90 }}>
+        <div style={{ textAlign: "center" }}>
+          <Dial p={0.15} delay={20} />
+          <div style={{ marginTop: 16, fontSize: 30, color: SUB, fontWeight: 700 }}>2枚目</div>
+          <div style={{ marginTop: 10, opacity: ease(frame, 150, 10) }}>
+            <Tag color={AMBER} style={{ fontSize: 26 }}>→ Flashへ</Tag>
+          </div>
+        </div>
+        <div style={{ textAlign: "center" }}>
+          <Dial p={0.85} delay={34} />
+          <div style={{ marginTop: 16, fontSize: 30, color: SUB, fontWeight: 700 }}>4枚目</div>
+          <div style={{ marginTop: 10, opacity: ease(frame, 170, 10) }}>
+            <Tag style={{ fontSize: 26 }}>→ 合格</Tag>
+          </div>
+        </div>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 960,
+          top: 700,
+          opacity: ease(frame, 90, 14),
+        }}
+      >
+        <div style={{ fontSize: 32, color: SUB, fontWeight: 600 }}>文章を書かないので</div>
+        <div style={{ fontSize: 84, fontWeight: 800, color: MINT, ...TNUM }}>出力トークン 0</div>
+      </div>
+      <Sub delay={15}>Gemini Decisionは、ルールを満たすかどうかを、確率だけで答えます。文章を書かないので、出力トークンはゼロです。</Sub>
+    </Stage>
+  );
+};
+
+// ---- Scene 4: pipeline -----------------------------------------------------
+
+const RULE_NAMES = ["英語の使い分け", "ページ番号", "未入力文言"];
+const RULE_SHORT = { r1: "英語", r2: "番号", r3: "未入力" };
+
+const ScenePipeline = () => {
+  const frame = useCurrentFrame();
+  const gridX = 176;
+  const gridY = 200;
+  const cw = 168;
+  const ch = 74;
+  const gx = 22;
+  const gy = 18;
+  const lane = { x: 880, y: 340, w: 950, h: 230 };
+  const laneW = 178;
+  const laneH = 104;
+  const laneSlots = CHECKS.map((c, i) => (c.verdict ? { c, i } : null)).filter(Boolean);
+  const laneIn = ease(frame, 130, 14);
+  return (
+    <Stage>
+      <div style={{ position: "absolute", top: 60, left: 90, display: "flex", gap: 18, alignItems: "center", opacity: ease(frame, 4, 8) }}>
+        <Tag style={{ fontSize: 34 }}>Decision 8コール</Tag>
+        <span style={{ fontSize: 34, color: SUB }}>→</span>
+        <Tag color={AMBER} style={{ fontSize: 34 }}>Flash 4コール</Tag>
+      </div>
+      {RULE_NAMES.map((name, col) => (
+        <div
+          key={name}
+          style={{
+            position: "absolute",
+            left: gridX + col * (cw + gx),
+            top: gridY - 52,
+            width: cw,
+            textAlign: "center",
+            fontSize: 24,
+            fontWeight: 700,
+            color: SUB,
+            whiteSpace: "nowrap",
+            opacity: ease(frame, 4, 8),
+          }}
+        >
+          {name}
+        </div>
+      ))}
+      {Array.from({ length: 8 }, (_, r) => (
+        <div
+          key={r}
+          style={{
+            position: "absolute",
+            left: 76,
+            top: gridY + r * (ch + gy),
+            width: 88,
+            height: ch,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            fontSize: 26,
+            fontWeight: 700,
+            color: SUB,
+            opacity: ease(frame, 6 + r * 2, 8),
+          }}
+        >
+          {`${r + 1}枚目`}
+        </div>
+      ))}
+      <div
+        style={{
+          position: "absolute",
+          left: lane.x - 30,
+          top: lane.y - 30,
+          width: lane.w + 60,
+          height: lane.h + 60,
+          borderRadius: 20,
+          border: `3px dashed ${AMBER}`,
+          opacity: laneIn,
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: lane.x,
+          top: lane.y - 100,
+          fontSize: 40,
+          fontWeight: 800,
+          opacity: laneIn,
+        }}
+      >
+        疑わしい<span style={{ color: AMBER }}>5件</span>だけ、Flashへ
+      </div>
+      {CHECKS.map((c, i) => {
+        const row = Math.floor(i / 3);
+        const col = i % 3;
+        const x = gridX + col * (cw + gx);
+        const y = gridY + row * (ch + gy);
+        const low = Boolean(c.verdict);
+        const laneIdx = low ? laneSlots.findIndex((s) => s.i === i) : -1;
+        const move = low ? ease(frame, 160 + laneIdx * 10, 18) : 0;
+        return (
+          low && (
+            <div
+              key={`ghost-${c.s}-${c.r}`}
+              style={{
+                position: "absolute",
+                left: x,
+                top: y,
+                width: cw,
+                height: ch,
+                borderRadius: 12,
+                border: `3px dashed ${AMBER}`,
+                opacity: move,
+              }}
+            />
+          )
+        );
+      })}
+      {CHECKS.map((c, i) => {
+        const row = Math.floor(i / 3);
+        const col = i % 3;
+        const x = gridX + col * (cw + gx);
+        const y = gridY + row * (ch + gy);
+        const ap = ease(frame, 8 + i * 2.4, 8);
+        const low = Boolean(c.verdict);
+        const laneIdx = low ? laneSlots.findIndex((s) => s.i === i) : -1;
+        const move = low ? ease(frame, 160 + laneIdx * 10, 18) : 0;
+        const tx = lane.x + 2 + laneIdx * (laneW + 14);
+        const ty = lane.y + (lane.h - laneH) / 2;
+        const resolved = low ? ease(frame, 255 + laneIdx * 8, 12) : 0;
+        const color = low
+          ? resolved > 0.5
+            ? c.verdict === "fail"
+              ? RED
+              : MINT
+            : AMBER
+          : MINT;
+        return (
+          <div
+            key={`${c.s}-${c.r}`}
+            style={{
+              position: "absolute",
+              left: x + (tx - x) * move,
+              top: y + (ty - y) * move,
+              width: low ? cw + (laneW - cw) * move : cw,
+              height: low ? ch + (laneH - ch) * move : ch,
+              borderRadius: 12,
+              background: `${color}14`,
+              border: `2px solid ${color}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              fontSize: 26,
+              fontWeight: 700,
+              color,
+              opacity: ap,
+              ...TNUM,
+            }}
+          >
+            {low ? (
+              <>
+                <span style={{ position: "absolute", opacity: 1 - move }}>{c.p.toFixed(2)}</span>
+                <span
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 3,
+                    opacity: move,
+                  }}
+                >
+                  <span style={{ fontSize: 22 }}>{`${c.s}枚目・${RULE_SHORT[c.r]}`}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span style={{ fontSize: 22 }}>{c.p.toFixed(2)}</span>
+                    {resolved > 0.5 && (
+                      <span style={{ fontSize: 19, fontWeight: 800 }}>
+                        {c.verdict === "fail" ? "違反" : "合格"}
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </>
+            ) : (
+              <>
+                {c.p.toFixed(2)}
+                {ap > 0.7 && <span style={{ fontSize: 22 }}>✓</span>}
+              </>
+            )}
+          </div>
+        );
+      })}
+      <div
+        style={{
+          position: "absolute",
+          left: lane.x,
+          top: 150,
+          fontSize: 40,
+          fontWeight: 800,
+          lineHeight: 1.5,
+          opacity: ease(frame, 80, 12),
+        }}
+      >
+        <span style={{ color: MINT, ...TNUM, fontSize: 56 }}>19</span>
+        <span style={{ color: SUB, fontSize: 32 }}> 件はDecisionだけで合格</span>
+      </div>
+      <Sub delay={15}>nankuruは、まず全ページをDecisionでふるいにかけ、疑わしいルールだけを、Flashに詳しく見てもらいます。</Sub>
+    </Stage>
+  );
+};
+
+// ---- Scene 5: findings -----------------------------------------------------
+
+const BeatCard = ({ children, src, tag, color }) => {
+  const frame = useCurrentFrame();
+  const p = ease(frame, 4, 12);
+  return (
+    <Stage>
+      <SlideCard src={src} w={860} style={{ left: 120, top: 250, opacity: p, translate: `0 ${(1 - p) * 24}px` }}>
+        {children}
+      </SlideCard>
+      <FadeIn delay={16} style={{ left: 1080, top: 400 }}>
+        <Tag color={color} style={{ fontSize: 44, padding: "16px 28px" }}>{tag}</Tag>
+      </FadeIn>
+    </Stage>
+  );
+};
+
+const SceneFindings = () => (
+  <>
+    <Sequence durationInFrames={125}>
+      <BeatCard src="slides/slide-2.png" tag="専門用語ではない英語" color={RED}>
+        <FadeIn delay={20} style={{ left: "25.5%", top: "46.5%", width: "12%", height: 8, borderRadius: 4, background: RED }} />
+        <FadeIn delay={26} style={{ left: "20.5%", top: "63%", width: "8%", height: 8, borderRadius: 4, background: RED }} />
+      </BeatCard>
+    </Sequence>
+    <Sequence from={125} durationInFrames={125}>
+      <BeatCard src="slides/slide-5.png" tag="ページ番号がない" color={RED}>
+        <FadeIn delay={20} style={{ right: "3%", bottom: "5%", width: "15%", height: "18%", border: `5px dashed ${RED}`, borderRadius: 14 }} />
+      </BeatCard>
+    </Sequence>
+    <Sequence from={250} durationInFrames={125}>
+      <BeatCard src="slides/slide-6.png" tag="入力忘れ" color={RED}>
+        <FadeIn delay={20} style={{ left: "22%", top: "38%", width: "26%", height: "10%", border: `5px dashed ${RED}`, borderRadius: 14 }} />
+      </BeatCard>
+    </Sequence>
+    <Sequence from={375} durationInFrames={120}>
+      <Stage>
+        <SlideCard src="slides/slide-3.png" w={860} style={{ left: 120, top: 250 }} />
+        <FadeIn delay={16} style={{ left: 1080, top: 340, display: "flex", flexDirection: "column", gap: 22 }}>
+          <Tag style={{ fontSize: 44, padding: "16px 28px" }}>QRコード</Tag>
+          <Tag style={{ fontSize: 44, padding: "16px 28px" }}>API</Tag>
+          <div style={{ fontSize: 34, fontWeight: 700, color: MINT, marginTop: 10 }}>専門用語はそのまま</div>
+        </FadeIn>
+      </Stage>
+    </Sequence>
+    <Sub delay={0}>8枚の資料では、Checkのような不要な英語、ページ番号の抜け、会場名の入力忘れを見つけました。QRコードやAPIは、専門用語として残します。</Sub>
+  </>
+);
+
+// ---- Scene 6: result -------------------------------------------------------
+
+const Bar = ({ label, value, max, color, money, delay }) => {
+  const frame = useCurrentFrame();
+  const p = ease(frame, delay, 20);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 24, marginBottom: 26 }}>
+      <div style={{ width: 250, textAlign: "right", fontSize: 34, fontWeight: 700, color: SUB }}>{label}</div>
+      <div style={{ width: 900, height: 72, position: "relative" }}>
+        <div
+          style={{
+            width: (value / max) * 900 * p,
+            height: "100%",
+            background: `${color}33`,
+            border: `3px solid ${color}`,
+            borderRadius: 12,
+          }}
+        />
+        <div style={{ position: "absolute", left: 18, top: 0, bottom: 0, display: "flex", alignItems: "center", fontSize: 40, fontWeight: 800, color, ...TNUM }}>
+          {money ? `$${value.toFixed(4)}` : value.toLocaleString()}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const SceneResult = () => {
+  const frame = useCurrentFrame();
+  const badge = pop(frame, 80);
+  return (
+    <Stage>
+      <div style={{ position: "absolute", top: 110, left: 140, fontSize: 44, fontWeight: 800, opacity: ease(frame, 4, 8) }}>
+        同じ8枚を、2通りで検査した実測
+      </div>
+      <div style={{ position: "absolute", top: 240, left: 140 }}>
+        <div style={{ fontSize: 30, color: SUB, fontWeight: 700, marginBottom: 12 }}>費用</div>
+        <Bar label="Flashのみ" value={0.0216} max={0.0216} color={AMBER} money delay={16} />
+        <Bar label="nankuru" value={0.0095} max={0.0216} color={MINT} money delay={26} />
         <div
           style={{
             position: "absolute",
-            right: 16,
-            bottom: 14,
-            width: 150,
-            height: 104,
-            border: `5px dashed ${PENCIL}`,
-            borderRadius: 14,
-            opacity: ring,
-            scale: 0.8 + ring * 0.2,
+            left: 1300,
+            top: 130,
+            opacity: badge,
+            scale: 0.6 + badge * 0.4,
           }}
-        />
+        >
+          <Tag color={MINT} style={{ fontSize: 64, padding: "14px 34px" }}>−56%</Tag>
+        </div>
       </div>
-      <Tab color={PENCIL} delay={20} style={{ top: 56, right: 370 }}>
-        5枚目
-      </Tab>
-      <Cap delay={26}>ページ番号がない</Cap>
-    </Paper>
+      <div style={{ position: "absolute", top: 560, left: 140 }}>
+        <div style={{ fontSize: 30, color: SUB, fontWeight: 700, marginBottom: 12 }}>出力トークン</div>
+        <Bar label="Flashのみ" value={3677} max={3677} color={AMBER} delay={40} />
+        <Bar label="nankuru" value={1223} max={3677} color={MINT} delay={50} />
+      </div>
+      <div style={{ position: "absolute", top: 830, left: 140, fontSize: 40, fontWeight: 800, opacity: ease(frame, 90, 10) }}>
+        見つけた違反は<span style={{ color: MINT }}>同じ3件</span>
+      </div>
+      <div style={{ position: "absolute", top: 900, left: 140, fontSize: 24, color: SUB, opacity: ease(frame, 100, 10) }}>
+        8枚・3ルール・1回の実測。料金は2026年12月時点の有料枠。
+      </div>
+      <Sub delay={12}>Flashだけで全部見た場合と同じ3件を見つけて、費用は56パーセント減りました。</Sub>
+    </Stage>
   );
 };
 
-const BeatVenue = () => {
-  const frame = useCurrentFrame();
-  const z = interpolate(frame, [8, 112], [1, 1.55], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.bezier(0.4, 0, 0.2, 1),
-  });
-  return (
-    <Paper>
-      <div
-        style={{
-          position: "absolute",
-          left: 110,
-          top: 80,
-          width: 800,
-          height: 450,
-          overflow: "hidden",
-          boxShadow: "0 12px 32px rgba(46,49,52,0.20)",
-        }}
-      >
-        <Still src="slides/slide-6.png" x={0} y={0} w={780} scale={z} origin="46% 38%">
-          <Pencil x="23.5%" y="46.5%" w={22} delay={48} />
-        </Still>
-      </div>
-      <Tab color={PENCIL} delay={20} style={{ top: 56, right: 370 }}>
-        6枚目
-      </Tab>
-      <Cap delay={26}>［会場名を入力］が残った</Cap>
-    </Paper>
-  );
-};
-
-const SceneLimit = () => {
-  const frame = useCurrentFrame();
-  return (
-    <Paper>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          top: 110,
-          opacity: ease(frame, 8, 10),
-        }}
-      >
-        <span
-          style={{
-            background: CHARCOAL,
-            color: "#fffdf6",
-            borderRadius: 8,
-            padding: "10px 20px",
-            fontSize: 34,
-            fontWeight: 700,
-          }}
-        >
-          要目視 5件
-        </span>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          top: 206,
-          width: 1160,
-          fontSize: 46,
-          fontWeight: 700,
-          lineHeight: 1.5,
-          color: CHARCOAL,
-          opacity: ease(frame, 26, 14),
-        }}
-      >
-        「全ページに番号があるか」という聞き方では、1枚の画像から断定できません。
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 60,
-          top: 430,
-          width: 800,
-          opacity: ease(frame, 76, 14),
-          translate: `0px ${(1 - ease(frame, 76, 14)) * 18}px`,
-        }}
-      >
-        <div style={{ fontSize: 26, fontWeight: 700, color: TEAL, marginBottom: 10 }}>
-          改善案（聞き方を変えるだけ）
-        </div>
-        <div
-          style={{
-            background: CARD,
-            border: `3px solid ${TEAL}`,
-            borderRadius: 12,
-            padding: "20px 26px",
-            fontSize: 42,
-            fontWeight: 700,
-            color: TEAL,
-            boxShadow: "0 8px 20px rgba(46,49,52,0.10)",
-          }}
-        >
-          このページの右下に番号がある
-        </div>
-      </div>
-    </Paper>
-  );
-};
+// ---- Scene 7: close --------------------------------------------------------
 
 const SceneClose = () => {
   const frame = useCurrentFrame();
-  const o = ease(frame, 4, 10);
-  const line = ease(frame, 54, 14);
+  const p = pop(frame, 6);
   return (
-    <Paper>
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 120,
-          width: "100%",
-          textAlign: "center",
-          fontSize: 76,
-          fontWeight: 700,
-          color: CHARCOAL,
-          opacity: o,
-          translate: `0px ${(1 - o) * 20}px`,
-        }}
-      >
-        24判定
+    <Stage>
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 40 }}>
+        <div style={{ fontSize: 150, fontWeight: 800, color: MINT, letterSpacing: 2, opacity: p, scale: 0.85 + p * 0.15 }}>
+          nankuru
+        </div>
+        <div style={{ fontSize: 46, fontWeight: 700, color: TXT, opacity: ease(frame, 40, 12) }}>
+          ルールはあなたが決める。見るのは安いAI。
+        </div>
+        <div style={{ fontSize: 34, color: SUB, fontWeight: 600, opacity: ease(frame, 60, 12) }}>
+          /nankuru テストして
+        </div>
       </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 250,
-          width: "100%",
-          display: "flex",
-          justifyContent: "center",
-          gap: 28,
-        }}
-      >
-        {[
-          ["合格 16", TEAL, 18],
-          ["違反 3", PENCIL, 34],
-          ["要目視 5", CHARCOAL, 50],
-        ].map(([t, c, d]) => {
-          const p = pop(frame, d);
-          return (
-            <div
-              key={t}
-              style={{
-                opacity: p,
-                scale: 0.7 + p * 0.3,
-                background: c,
-                color: "#fffdf6",
-                borderRadius: 12,
-                padding: "16px 34px",
-                fontSize: 44,
-                fontWeight: 700,
-              }}
-            >
-              {t}
-            </div>
-          );
-        })}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 430,
-          width: "100%",
-          textAlign: "center",
-          fontSize: 40,
-          fontWeight: 700,
-          color: TEAL,
-          opacity: line,
-          translate: `0px ${(1 - line) * 16}px`,
-        }}
-      >
-        pstack-pptx｜まず、自分のルールを決める。
-      </div>
-    </Paper>
+      <Sub delay={30}>ルールはあなたが決める。見るのは、安いAIに。nankuru。</Sub>
+    </Stage>
   );
 };
 
-const Voice = ({ file, from, duration }) => (
-  <Sequence from={from} durationInFrames={duration}>
-    <Sequence from={6}>
-      <Audio src={staticFile(`voice/${file}`)} />
-    </Sequence>
-  </Sequence>
-);
-
 export const Film = () => (
-  <AbsoluteFill style={{ background: PAPER, fontFamily: FONT }}>
-    <Sequence durationInFrames={168}>
-      <SceneOpen />
+  <Stage>
+    <Sequence durationInFrames={210}>
+      <SceneHook />
     </Sequence>
-    <Sequence from={168} durationInFrames={216}>
-      <SceneRules />
+    <Sequence from={210} durationInFrames={330}>
+      <SceneProse />
     </Sequence>
-    <Sequence from={384} durationInFrames={288}>
-      <ScenePair />
+    <Sequence from={540} durationInFrames={360}>
+      <SceneIdea />
     </Sequence>
-    <Sequence from={672} durationInFrames={192}>
-      <SceneTech />
+    <Sequence from={900} durationInFrames={360}>
+      <ScenePipeline />
     </Sequence>
-    <Sequence from={864} durationInFrames={240}>
-      <Sequence durationInFrames={120}>
-        <BeatReturn />
-      </Sequence>
-      <Sequence from={120} durationInFrames={120}>
-        <BeatVenue />
-      </Sequence>
+    <Sequence from={1260} durationInFrames={495}>
+      <SceneFindings />
     </Sequence>
-    <Sequence from={1104} durationInFrames={192}>
-      <SceneLimit />
+    <Sequence from={1755} durationInFrames={210}>
+      <SceneResult />
     </Sequence>
-    <Sequence from={1296} durationInFrames={144}>
+    <Sequence from={1965} durationInFrames={195}>
       <SceneClose />
     </Sequence>
-    <Voice file="s1.m4a" from={0} duration={168} />
-    <Voice file="s2.m4a" from={168} duration={216} />
-    <Voice file="s3.m4a" from={384} duration={288} />
-    <Voice file="s4.m4a" from={672} duration={192} />
-    <Voice file="s5.m4a" from={864} duration={240} />
-    <Voice file="s6.m4a" from={1104} duration={192} />
-    <Voice file="s7.m4a" from={1296} duration={144} />
-  </AbsoluteFill>
+    <Voice file="n1.wav" from={20} />
+    <Voice file="n2.wav" from={230} />
+    <Voice file="n3.wav" from={560} />
+    <Voice file="n4.wav" from={920} />
+    <Voice file="n5.wav" from={1280} />
+    <Voice file="n6.wav" from={1770} />
+    <Voice file="n7.wav" from={1970} />
+  </Stage>
 );

@@ -1,0 +1,154 @@
+{
+  "model": "gemini-3.8-flash",
+  "rules_sha256": "61c82c50dd89e2144440b0b48a034b22992017a32c2ccfcf6a3de6d3a2c63be6",
+  "pages": 8,
+  "calls": 8,
+  "input_tokens": 10448,
+  "output_tokens": 3677,
+  "checks": [
+    {
+      "slide": 1,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "スライド内のテキストはすべて日本語で記述されており、不要な英単語は使用されていない。"
+    },
+    {
+      "slide": 1,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "右下にページ番号を示す数字「01」が表示されている。"
+    },
+    {
+      "slide": 1,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "「［会場名を入力］」などの未入力プレースホルダーは残っていない。"
+    },
+    {
+      "slide": 2,
+      "id": "r1",
+      "verdict": "fail",
+      "evidence": "「予約の流れを Check する」「窓口の案内を Update する。」のように、日本語で表せる一般語が「Check」「Update」と英単語のまま使用されている。"
+    },
+    {
+      "slide": 2,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "右下にページ番号を示す数字「02」が表示されている。"
+    },
+    {
+      "slide": 2,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "作成者向けの未入力プレースホルダー（「［〜を入力］」など）は残っていない。"
+    },
+    {
+      "slide": 3,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "英字表現として「QRコード」「API」が使われていますが、これらは専門用語・略語の例外に該当し、不要な一般英語の混在はありません。"
+    },
+    {
+      "slide": 3,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "右下にページ番号を示す数字「03」が表示されています。"
+    },
+    {
+      "slide": 3,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "「［会場名を入力］」などの未入力プレースホルダーは紙面に残っていません。"
+    },
+    {
+      "slide": 4,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "テキストはすべて日本語と数字のみで構成されており、不要な英単語は使われていない"
+    },
+    {
+      "slide": 4,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "右下にページ番号を示す数字「04」が表示されている"
+    },
+    {
+      "slide": 4,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "未入力のプレースホルダー文字列（［〜を入力］など）は見当たらない"
+    },
+    {
+      "slide": 5,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "テキストはすべて日本語で記述されており、不必要な英語の使用はありません。"
+    },
+    {
+      "slide": 5,
+      "id": "r2",
+      "verdict": "fail",
+      "evidence": "右下エリアにページ番号の数字が表示されていません。"
+    },
+    {
+      "slide": 5,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "「［会場名を入力］」などの未入力プレースホルダーは残っていません。"
+    },
+    {
+      "slide": 6,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "英単語の無駄な混在はなく、日本語と数字（06）のみで構成されている。"
+    },
+    {
+      "slide": 6,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "ページ番号の数字「06」が表示されている。"
+    },
+    {
+      "slide": 6,
+      "id": "r3",
+      "verdict": "fail",
+      "evidence": "「開催場所：［会場名を入力］」と、作成者向けの未入力プレースホルダーがそのまま残っている。"
+    },
+    {
+      "slide": 7,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "「説明会のご案内」「開催場所：中央閲覧室」「案内は貸出カウンターで配布します。」など日本語のみで構成され、不要な英語表記はありません。"
+    },
+    {
+      "slide": 7,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "スライド右下にページ番号を示す数字「07」が表示されています。"
+    },
+    {
+      "slide": 7,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "開催場所に「中央閲覧室」と具体的に入力されており、未入力のプレースホルダーは残っていません。"
+    },
+    {
+      "slide": 8,
+      "id": "r1",
+      "verdict": "pass",
+      "evidence": "無駄な英単語は使われておらず、日本語で記載されている。"
+    },
+    {
+      "slide": 8,
+      "id": "r2",
+      "verdict": "pass",
+      "evidence": "右下にページ番号「08」が表示されている。"
+    },
+    {
+      "slide": 8,
+      "id": "r3",
+      "verdict": "pass",
+      "evidence": "未入力のプレースホルダーは残っていない。"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "prices_usd_per_1m_tokens": {
+    "decision_input": 0.1,
+    "flash_input": 0.75,
+    "flash_output": 3.75
+  },
+  "price_source": "https://aistudio.google.com/docs/pricing (paid tier, through 2026-12-31)",
+  "flash_only": {
+    "flash_calls": 8,
+    "input_tokens": 10448,
+    "output_tokens": 3677,
+    "usd": 0.021625,
+    "violations": [
+      [
+        2,
+        "r1"
+      ],
+      [
+        5,
+        "r2"
+      ],
+      [
+        6,
+        "r3"
+      ]
+    ]
+  },
+  "nankuru": {
+    "decision_calls": 8,
+    "decision_input_tokens": 11264,
+    "flash_calls": 4,
+    "flash_input_tokens": 4989,
+    "flash_output_tokens": 1223,
+    "usd": 0.009454,
+    "violations": [
+      [
+        2,
+        "r1"
+      ],
+      [
+        5,
+        "r2"
+      ],
+      [
+        6,
+        "r3"
+      ]
+    ],
+    "escalated_rules": 5
+  },
+  "usd_reduction_pct": 56.3,
+  "output_token_reduction_pct": 66.7
+}
