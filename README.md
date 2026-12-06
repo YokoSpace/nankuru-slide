@@ -2,40 +2,50 @@
 
 AIが作ったスライドの「見た目チェック」を、Yes/Noだけ答える判定専用AIに任せて安くするツールです。Claude CodeやCodexなどのAIエージェント向けのSkill `nankuru` と、単体で動くCLI `./nankuru` があります。
 
-[![nankuruの流れ。24項目をGemini Decisionで判定し、疑わしい5件だけをGemini Flashに回す](docs/hero.png)](demo/video/out/nankuru-intro.mp4)
-
-[72秒の紹介動画（MP4）](demo/video/out/nankuru-intro.mp4)
+https://github.com/user-attachments/assets/d059d431-273c-4b2a-8ad0-d133e3587119
 
 ## なぜ判定専用AIなのか
 
-文字のはみ出し、要素の重なり、入力し忘れた仮の文言、不要な英語。こうした問題は、スライドを画像にしないと見つかりません。画像を読めるAI（Gemini Flashなど）に全ページを見せる方法が一般的ですが、問題のないページにも毎回講評を書かせることになります。下の実測では、Flashだけで検査した費用の64%が出力トークンでした。
+文字のはみ出し、要素の重なり、入力し忘れた仮の文言、不要な英語。こうした問題は、スライドを画像にしないと見つかりません。画像を読める通常のAIに全ページを見せる方法が一般的ですが、問題のないページにも毎回講評を書かせることになります。下の実測では、通常モデルだけで検査した費用の64%が、この講評の出力トークンでした。
 
-[Gemini Decision 1](https://aistudio.google.com/docs/decisions-api)は、「この画像はルールを満たすか」という質問に確率だけを返します。文章を書かないので出力トークンは0です。入力の単価もFlashの7.5分の1です。
+[Gemini Decision 1](https://aistudio.google.com/docs/decisions-api)は、「この画像はルールを満たすか」という質問に確率だけを返します。文章を書かないので出力トークンは0です。
 
 nankuruは次の順に検査します。
 
 1. PPTXを手元でページごとの画像にする。元のファイルは外部に送らない
-2. 各ページの画像と全ルールをDecisionに送り、ルールごとの確率を受け取る
-3. 確率が0.80未満のルールだけ、同じページの画像をFlashに送り、位置・根拠・修正案を書かせる
+2. 各ページの画像と全ルールをGemini Decisionに送り、ルールごとの確率を受け取る
+3. 確率が0.80未満のルールだけ、通常モデルが画像を見て、位置・根拠・修正案を確かめる
+
+3の通常モデルは、使い方によって変わります。
+
+| 使い方 | 疑わしい項目を見るモデル | 費用 |
+| --- | --- | --- |
+| Claude CodeやCodexから使う（標準） | そのエージェント自身のモデル（OpusやSolなど） | 契約中のプランの範囲 |
+| CLIだけで使う | OpenCode経由のDeepSeek V4.1 Flash Free（`--detail opencode`） | 無料（期間限定） |
+| CLIでGeminiに任せる | Gemini Flash（`--detail gemini`） | GeminiのAPI料金 |
+
+Geminiのキーは、標準ではDecisionにしか使いません。Decisionの料金は入力100万トークンあたり$0.10で、8枚の検査で約$0.001でした。
 
 ## 実測：費用56%減、見つけた違反は同じ
 
-架空の図書館資料8枚を、3つのルールで検査しました。全ページをFlashで見た場合と比べています。
+架空の図書館資料8枚を、3つのルールで検査しました。全ページを通常モデルで見た場合と比べています。
 
-| | Flashだけで全ページ | nankuru |
+| | 通常モデルだけで全ページ | nankuru |
 | --- | ---: | ---: |
-| Flashの呼び出し | 8回 | 4回 |
+| 通常モデルの呼び出し | 8回 | 4回 |
 | Decisionの入力トークン | — | 11,264 |
-| Flashの入力トークン | 10,448 | 4,989 |
-| Flashの出力トークン | 3,677 | 1,223 |
+| 通常モデルの入力トークン | 10,448 | 4,989 |
+| 通常モデルの出力トークン | 3,677 | 1,223 |
 | 費用 | $0.0216 | $0.0095 |
 | 見つけた違反 | 3件 | 同じ3件 |
 
-[![費用の比較。Flashだけなら$0.0216、nankuruなら$0.0095](docs/result.png)](demo/README.md)
+※通常モデル：Gemini Flash（`gemini-3.8-flash`）。費用は2026年12月時点の有料枠の単価で計算しました。
 
-24項目のうち19項目はDecisionだけで合格が決まり、Flashに回ったのは5項目でした。違反は2枚目の不要な英語（`Check`、`Update`）、5枚目のページ番号の抜け、6枚目の「［会場名を入力］」です。3枚目の `QRコード` と `API` は、専門用語として合格しています。
+[![費用の比較。通常モデルだけなら$0.0216、nankuruなら$0.0095](docs/result.png)](demo/README.md)
 
-1回だけの実測で、料金は2026年12月時点の有料枠の単価です。問題のないページが多い資料ほど、Flashに回る項目は減ります。逆に、ルールを「全ページで〜」のように1枚の画像では判定できない書き方にすると、全ページがFlashに回ります。最初の試行では実際にそうなりました。詳細と生データは[実演の記録](demo/README.md)にあります。
+24項目のうち19項目はDecisionだけで合格が決まり、通常モデルに回ったのは5項目でした。違反は2枚目の不要な英語（`Check`、`Update`）、5枚目のページ番号の抜け、6枚目の「［会場名を入力］」です。3枚目の `QRコード` と `API` は、専門用語として合格しています。
+
+これは1回だけの実測です。問題のないページが多い資料ほど、通常モデルに回る項目は減ります。逆に、ルールを「全ページで〜」のように1枚の画像では判定できない書き方にすると、全ページが回ります。最初の試行では実際にそうなりました。詳細と生データは[実演の記録](demo/README.md)にあります。
 
 ## 使い方
 
@@ -73,10 +83,12 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 
 [日本語の導入手順](skills/nankuru/references/setup-ja.md)に、AIエージェントにそのまま渡せる導入プロンプトがあります。
 
-- おすすめはGeminiです。[Google AI Studio](https://aistudio.google.com/api-keys)でキーを作り、`GEMINI_API_KEY` に設定します。
-- Googleの設定が面倒なら、[OpenCodeの無料Jev](skills/nankuru/references/setup-ja.md#opencodeの無料jevで試す)で試せます。この場合、疑わしい項目は人が目視します。
+- おすすめはGeminiです。[Google AI Studio](https://aistudio.google.com/api-keys)でキーを作り、`GEMINI_API_KEY` に設定します。標準ではDecisionにだけ使います。
+- Googleの設定が面倒なら、[OpenCodeの無料モデル](skills/nankuru/references/setup-ja.md#opencodeの無料モデルで試す)で試せます。
 
-ほかに必要なもの：Python 3.10以上、PowerPoint for MacまたはLibreOffice、`pdftoppm` または `pymupdf`。足りないものは `./nankuru doctor` で分かります。
+ほかに必要なもの：Python 3.10以上、PowerPoint for MacまたはLibreOffice、`pdftoppm` または `pymupdf`。CLIだけで通常モデルを使う場合は [OpenCode](https://opencode.ai) も必要です。足りないものは `./nankuru doctor` で分かります。
+
+**OpenCodeの無料モデルについて：** 送った画像やルールが、モデルの改善や学習に使われる場合があります。条件はモデルごとに違います。DeepSeek V4.1 Flash Freeは、提供元が保存も学習もしないと[OpenCodeの一覧](https://opencode.ai/docs/console/models/#free-models)に書かれています。Jev 1.13 Freeには記載がありません。社外秘の資料では、無料モデルを使わないでください。
 
 ## CLIで使う
 
@@ -88,8 +100,10 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 ./nankuru render deck.pptx --pages 2,5 --out preview   # 指定ページをPNGにする
 ```
 
-`check` の終了コードは、`0` 合格、`1` 必須ルールの違反、`2` 検査できなかった、`3` 要目視です。`--page 3` で1ページだけ、`--provider opencode-free` でJevを使えます。レポートの `usage` に、実際に使ったトークン数が入ります。
+`check` は標準で、疑わしい項目を「要目視」にし、そのページの画像を `nankuru-work/pages/` に保存します。エージェントや人が、その画像を見て判断します。CLIだけで判断まで済ませるなら `--detail opencode`（無料のDeepSeek）か `--detail gemini`（Gemini Flash、有料）を付けます。一次判定を無料のJevにするなら `--provider opencode-free` です。
+
+終了コードは、`0` 合格、`1` 必須ルールの違反、`2` 検査できなかった、`3` 要目視です。レポートの `usage` に、実際に使ったトークン数が入ります。
 
 ## 送るもの、送らないもの
 
-送るのは、検査するページの画像とルールの文だけです。元のPPTX、発表者ノート、PDFは送りません。Flashに送るのは、疑わしい項目があったページだけです。Jevを選んだ場合、明示的に指定しない限りGoogleには送りません。
+送るのは、検査するページの画像とルールの文だけです。元のPPTX、発表者ノート、PDFは送りません。通常モデルに送るのは、疑わしい項目があったページだけです。経路を指定しない限り、Gemini Decision以外には送りません。

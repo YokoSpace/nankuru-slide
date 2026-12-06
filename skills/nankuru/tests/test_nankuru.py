@@ -4,6 +4,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,6 +15,16 @@ from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import nankuru
+
+
+def _png_bytes():
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), (200, 30, 30)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+PNG_BYTES = _png_bytes()
 
 
 class Checks(unittest.TestCase):
@@ -48,7 +60,8 @@ class Checks(unittest.TestCase):
             {"answers": {"r1": {"noul": 0.99}, "r2": {"noul": 0.79}}},
             {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": detail}]}}]},
         ]) as api:
-            rows, _u = nankuru.review_slide(1, "img", self.rules, "key", "flash")
+            rows, _u = nankuru.review_slide(1, "img", self.rules, "key", "flash",
+                                            detail="gemini")
         prompt = api.call_args.args[1]["contents"][0]["parts"][0]["text"]
         self.assertNotIn('"r1"', prompt)
         self.assertIn('"r2"', prompt)
@@ -73,10 +86,7 @@ class Transport(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from PIL import Image
-        buf = io.BytesIO()
-        Image.new("RGB", (32, 32), (200, 30, 30)).save(buf, format="PNG")
-        cls.png = buf.getvalue()
+        cls.png = PNG_BYTES
         cls.png_b64 = base64.b64encode(cls.png).decode("ascii")
 
     @staticmethod
@@ -182,14 +192,15 @@ class Transport(unittest.TestCase):
             nankuru.review_slide(1, self.png_b64, self.rules, "JEVKEY", "flash",
                                 provider="typesafe", detail="gemini")
 
-    def test_manual_suspects_review_without_google(self):
+    def test_agent_suspects_review_without_google(self):
         with tempfile.TemporaryDirectory() as tmp:
             rules_path = self.approved_rules(tmp)
-            args = argparse.Namespace(deck=Path("deck.pptx"), rules=rules_path, page=None,
-                                      model="flash", provider="typesafe", detail="manual")
             answers = {"answers": {"r1": {"noul": 0.99}, "r2": {"noul": 0.5}}}
-            for env in ({"TYPESAFE_API_KEY": "jev"},
-                        {"TYPESAFE_API_KEY": "jev", "GEMINI_API_KEY": "goog"}):
+            for i, env in enumerate(({"TYPESAFE_API_KEY": "jev"},
+                                     {"TYPESAFE_API_KEY": "jev", "GEMINI_API_KEY": "goog"})):
+                args = argparse.Namespace(deck=Path("deck.pptx"), rules=rules_path, page=None,
+                                          model=None, provider="typesafe", detail=None,
+                                          images=Path(tmp) / f"pages{i}")
                 with self.subTest(env=sorted(env)), \
                         patch.dict(os.environ, env, clear=True), \
                         patch.object(nankuru.subprocess, "run",
@@ -202,28 +213,34 @@ class Transport(unittest.TestCase):
                 self.assertEqual(report["status"], "REVIEW")
                 self.assertEqual(report["decision_provider"], "typesafe")
                 self.assertEqual(report["decision_model"], "jev-1.14.0")
-                self.assertEqual(report["detail_provider"], "manual")
+                self.assertEqual(report["detail_provider"], "agent")
                 self.assertIsNone(report["detail_model"])
                 self.assertEqual(api.call_count, 1)
                 self.assertEqual(api.call_args.args[0], nankuru.ROUTES["typesafe"][2])
                 self.assertEqual(api.call_args.args[2]["Authorization"], "Bearer jev")
                 suspect = next(r for r in report["checks"] if r["id"] == "r2")
-                self.assertEqual((suspect["stage"], suspect["verdict"]), ("manual", "uncertain"))
+                self.assertEqual((suspect["stage"], suspect["verdict"]), ("agent", "uncertain"))
+                saved = Path(suspect["image"])
+                self.assertTrue(saved.is_file())
+                self.assertEqual(saved.read_bytes(), self.png)
                 self.assertNotIn("evidence", suspect)
                 self.assertNotIn("fix", suspect)
                 clean = next(r for r in report["checks"] if r["id"] == "r1")
                 self.assertEqual((clean["stage"], clean["verdict"]), ("decision", "pass"))
+                self.assertNotIn("image", clean)
+                self.assertEqual(report["usage"]["detail_calls"], 0)
 
     def test_missing_route_key_preflight_no_conversion(self):
         with tempfile.TemporaryDirectory() as tmp:
             rules_path = self.approved_rules(tmp)
             for env, provider, detail, missing in (
-                    ({"GEMINI_API_KEY": "g"}, "typesafe", "manual", "TYPESAFE_API_KEY"),
+                    ({"GEMINI_API_KEY": "g"}, "typesafe", "agent", "TYPESAFE_API_KEY"),
                     ({"TYPESAFE_API_KEY": "t"}, "typesafe", "gemini", "GEMINI_API_KEY"),
-                    ({"TYPESAFE_API_KEY": "t"}, "gemini", "manual", "GEMINI_API_KEY")):
+                    ({"TYPESAFE_API_KEY": "t"}, "gemini", "agent", "GEMINI_API_KEY")):
                 args = argparse.Namespace(deck=Path("deck.pptx"), rules=rules_path,
-                                          page=None, model="flash",
-                                          provider=provider, detail=detail)
+                                          page=None, model=None,
+                                          provider=provider, detail=detail,
+                                          images=Path(tmp) / "pages")
                 with self.subTest(provider=provider, detail=detail), \
                         patch.dict(os.environ, env, clear=True), \
                         patch.object(nankuru.subprocess, "run") as conv, \
@@ -239,7 +256,8 @@ class Transport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rules_path = self.approved_rules(tmp)
             args = argparse.Namespace(deck=Path("deck.pptx"), rules=rules_path, page=None,
-                                      model="flash", provider="gemini", detail=None)
+                                      model=None, provider="gemini", detail=None,
+                                      images=Path(tmp) / "pages")
             answers = {"answers": {k: {"noul": 0.99} for k in self.rules}}
             with patch.dict(os.environ, {"GEMINI_API_KEY": "g"}, clear=True), \
                     patch.object(nankuru.subprocess, "run", side_effect=self.fake_convert), \
@@ -251,11 +269,43 @@ class Transport(unittest.TestCase):
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(report["decision_provider"], "gemini")
             self.assertEqual(report["decision_model"], nankuru.DECISION)
-            self.assertEqual(report["detail_provider"], "gemini")
-            self.assertEqual(report["detail_model"], "flash")
+            self.assertEqual(report["detail_provider"], "agent")
+            self.assertIsNone(report["detail_model"])
             self.assertEqual(api.call_count, 1)
             self.assertEqual(api.call_args.args[0], nankuru.GEMINI_BASE + "decisions")
             self.assertEqual(api.call_args.args[2], {"x-goog-api-key": "g"})
+
+    def test_agent_saves_png_only_for_suspect_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rules_path = self.approved_rules(tmp)
+            images = Path(tmp) / "pages"
+            args = argparse.Namespace(deck=Path("deck.pptx"), rules=rules_path, page=None,
+                                      model=None, provider="gemini", detail=None,
+                                      images=images)
+
+            def fake_convert2(cmd, **kw):
+                for n in (1, 2):
+                    Path(cmd[3], f"slide-{n}.png").write_bytes(self.png)
+
+            responses = [
+                {"answers": {"r1": {"noul": 0.99}, "r2": {"noul": 0.99}}},
+                {"answers": {"r1": {"noul": 0.99}, "r2": {"noul": 0.5}}},
+            ]
+            with patch.dict(os.environ, {"GEMINI_API_KEY": "g"}, clear=True), \
+                    patch.object(nankuru.subprocess, "run", side_effect=fake_convert2), \
+                    patch.object(nankuru, "post", side_effect=responses) as api, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                code = nankuru.check(args)
+            self.assertEqual(code, 3)
+            report = json.loads(out.getvalue())
+            self.assertEqual(api.call_count, 2)  # スクリーニングのみ・詳細モデルは呼ばない
+            self.assertTrue(all(c.args[0] == nankuru.GEMINI_BASE + "decisions"
+                                for c in api.call_args_list))
+            saved = sorted(images.glob("*/slide-*.png"))
+            self.assertEqual([p.name for p in saved], ["slide-2.png"])
+            suspect = next(r for r in report["checks"] if r["verdict"] == "uncertain")
+            self.assertEqual(suspect["slide"], 2)
+            self.assertEqual(Path(suspect["image"]), saved[0])
 
 
 class Usage(unittest.TestCase):
@@ -273,9 +323,10 @@ class Usage(unittest.TestCase):
         nankuru.load_rules(path, approve=True)
         return path
 
-    def run_check(self, tmp, provider, responses, detail="manual"):
+    def run_check(self, tmp, provider, responses, detail="agent"):
         args = argparse.Namespace(deck=Path("deck.pptx"), rules=self.approved_rules(tmp),
-                                  page=None, model="flash", provider=provider, detail=detail)
+                                  page=None, model=None, provider=provider, detail=detail,
+                                  images=Path(tmp) / "pages")
         env = {"GEMINI_API_KEY": "g", "TYPESAFE_API_KEY": "t", "OPENCODE_API_KEY": "o"}
         with patch.dict(os.environ, env, clear=True), \
                 patch.object(nankuru.subprocess, "run", side_effect=self.fake_convert), \
@@ -310,6 +361,107 @@ class Usage(unittest.TestCase):
             usage = self.run_check(tmp, "gemini", [
                 {"answers": {"r1": {"noul": 0.99}, "r2": {"noul": 0.99}}}])
         self.assertIsNone(usage["decision_input_tokens"])
+
+
+class OpenCode(unittest.TestCase):
+    rules = {"r1": {"rule": "A", "severity": "error"},
+             "r2": {"rule": "B", "severity": "warning"}}
+    detail = {"r2": {"verdict": "fail", "location": "右下", "evidence": "欠落", "fix": "追加"}}
+
+    @staticmethod
+    def approved_rules(tmp):
+        path = Path(tmp) / "rules.md"
+        path.write_text("## 必須\n- A\n## 推奨\n- B\n", encoding="utf-8")
+        nankuru.load_rules(path, approve=True)
+        return path
+
+    def run_check(self, tmp, opencode_out, detail="opencode", model=None):
+        args = argparse.Namespace(deck=Path("deck.pptx"), rules=self.approved_rules(tmp),
+                                  page=None, model=model, provider="gemini", detail=detail,
+                                  images=Path(tmp) / "pages")
+        seen = {}
+
+        def runner(cmd, **kw):
+            if cmd[0] == "bash":
+                Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            seen["cmd"] = cmd
+            seen["cwd"] = kw.get("cwd")
+            seen["files"] = sorted(os.listdir(kw["cwd"])) if kw.get("cwd") else None
+            return opencode_out
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "g"}, clear=True), \
+                patch.object(nankuru.shutil, "which", return_value="/fake/opencode"), \
+                patch.object(nankuru.subprocess, "run", side_effect=runner), \
+                patch.object(nankuru, "post", side_effect=[
+                    {"answers": {"r1": {"noul": 0.99}, "r2": {"noul": 0.5}}}]) as api, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            code = nankuru.check(args)
+        return code, json.loads(out.getvalue()), seen, api
+
+    def test_parses_events_sums_usage_and_args(self):
+        body = json.dumps(self.detail, ensure_ascii=False)
+        events = "\n".join([
+            json.dumps({"type": "step_start", "part": {}}),
+            "ノイズ行",
+            json.dumps({"type": "text", "part": {"text": "```json\n" + body[:10]}}),
+            json.dumps({"type": "text", "part": {"text": body[10:] + "\n```"}}),
+            json.dumps({"type": "step_finish", "part": {"tokens": {
+                "input": 100, "output": 40, "reasoning": 5, "cache": {"read": 20}}}}),
+            json.dumps({"type": "step_finish", "part": {"tokens": {
+                "input": 50, "output": 10}}}),
+        ]) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            code, report, seen, api = self.run_check(
+                tmp, subprocess.CompletedProcess([], 0, events, ""))
+        self.assertEqual(code, 0)  # r2 は推奨ルールなので違反でも FAIL にならない
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["detail_provider"], "opencode")
+        self.assertEqual(report["detail_model"], nankuru.OPENCODE_MODEL)
+        usage = report["usage"]
+        self.assertEqual((usage["detail_calls"], usage["detail_input_tokens"],
+                          usage["detail_output_tokens"]), (1, 170, 55))
+        suspect = next(r for r in report["checks"] if r["id"] == "r2")
+        self.assertEqual((suspect["stage"], suspect["verdict"]), ("detail", "fail"))
+        self.assertEqual(suspect["evidence"], "欠落")
+        cmd = seen["cmd"]
+        self.assertEqual(cmd[:3], ["opencode", "run", "--archived"])
+        self.assertEqual(cmd[cmd.index("-m") + 1], nankuru.OPENCODE_MODEL)
+        self.assertEqual(Path(cmd[cmd.index("-f") + 1]).name, "page.png")
+        self.assertTrue(Path(cmd[cmd.index("-f") + 1]).is_absolute())
+        self.assertEqual(cmd[cmd.index("--format") + 1], "json")
+        suspects = {"r2": self.rules["r2"]}
+        self.assertEqual(cmd[-1], nankuru.detail_prompt(suspects))
+        self.assertEqual(seen["files"], ["page.png"])  # cwd はそのページだけの一時フォルダ
+        self.assertEqual(api.call_count, 1)  # Decision スクリーニングのみ
+
+    def test_missing_binary_preflight_no_conversion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(deck=Path("deck.pptx"), rules=self.approved_rules(tmp),
+                                      page=None, model=None, provider="gemini",
+                                      detail="opencode", images=Path(tmp) / "pages")
+            real_which = nankuru.shutil.which
+            with patch.dict(os.environ, {"GEMINI_API_KEY": "g"}, clear=True), \
+                    patch.object(nankuru.shutil, "which",
+                                 side_effect=lambda n: None if n == "opencode" else real_which(n)), \
+                    patch.object(nankuru.subprocess, "run") as conv, \
+                    patch.object(nankuru, "post") as api, \
+                    contextlib.redirect_stdout(io.StringIO()), \
+                    self.assertRaises(ValueError) as ctx:
+                nankuru.check(args)
+            self.assertIn("OpenCode", str(ctx.exception))
+            conv.assert_not_called()
+            api.assert_not_called()
+
+    def test_bad_output_and_failure_are_errors(self):
+        for result in (subprocess.CompletedProcess([], 1, "", "boom"),
+                       subprocess.CompletedProcess([], 0, "no events here\n", ""),
+                       subprocess.CompletedProcess([], 0, json.dumps(
+                           {"type": "text", "part": {"text": "not json"}}) + "\n", "")):
+            with tempfile.TemporaryDirectory() as tmp, \
+                    self.subTest(rc=result.returncode, out=result.stdout[:12]), \
+                    self.assertRaises(ValueError):
+                self.run_check(tmp, result)
 
 
 class PagesAndRender(unittest.TestCase):

@@ -1,12 +1,16 @@
 # nankuru の導入
 
-**おすすめはGeminiです。** Googleのキー1本で、一次判定と、疑わしい箇所の位置・根拠・修正案まで取得できます。Googleの設定をせずに試したい方は、[OpenCodeの無料Jev](#opencodeの無料jevで試す)を選んでください。
+**おすすめはGeminiです。** Googleのキーは、一次判定のGemini Decisionにだけ使います。料金は入力100万トークンあたり$0.10で、8枚の資料で約$0.001でした。Googleの設定をせずに試したい方は、[OpenCodeの無料モデル](#opencodeの無料モデルで試す)を選んでください。
 
-| 一次判定 | 必要な環境変数 | 疑わしい箇所の扱い（既定） |
+疑わしい項目を詳しく見る「通常モデル」は、標準ではClaude CodeやCodexなどのエージェント自身のモデルです。Geminiのキーで通常モデルを呼ぶのは、`--detail gemini` を指定したときだけです。
+
+| 一次判定 | 必要なもの | 疑わしい項目（標準） |
 | --- | --- | --- |
-| Gemini Decision 1 | `GEMINI_API_KEY` | Gemini Flashが再確認 |
-| OpenCode Console の Jev 1.13 Free | `OPENCODE_API_KEY` | 人が目視。Googleには送らない |
-| TypeSafe の Jev 1.14 | `TYPESAFE_API_KEY` | 人が目視。Googleには送らない |
+| Gemini Decision 1（標準） | `GEMINI_API_KEY` | エージェントか人が画像を見る |
+| OpenCodeのJev 1.13 Free | `OPENCODE_API_KEY` | 同上。Googleには送らない |
+| TypeSafeのJev 1.14 | `TYPESAFE_API_KEY` | 同上。Googleには送らない |
+
+CLIだけで判断まで済ませたい場合は、`--detail opencode` でOpenCode経由の無料モデル DeepSeek V4.1 Flash Free を使います。OpenCodeのアプリが必要で、APIキーは不要です。
 
 ## AIに導入を頼む
 
@@ -19,7 +23,7 @@ nankuru-test、nankuru-make の4フォルダを、このエージェントが読
 同じ階層で置いてください。同名の既存Skillが違う内容なら上書きせず、私に聞いてください。
 次に nankuru/references/setup-ja.md を読み、python3 nankuru/scripts/nankuru.py doctor を
 実行して、NGの項目だけを直してください。
-使う経路を「おすすめのGemini」「OpenCodeの無料Jev」「TypeSafe直結」から私に聞き、選んだ経路だけ設定してください。
+使う経路を「おすすめのGemini」「OpenCodeの無料モデル」「TypeSafe直結」から私に聞き、選んだ経路だけ設定してください。
 キーの値をチャットで聞いたり、表示・記録したりしないでください。キーの発行と入力だけ私に任せてください。
 課金や自動チャージは有効にしないでください。
 Pythonの依存は uv で作業用の仮想環境に入れ、システムのPythonは変更しないでください。
@@ -49,7 +53,7 @@ python -B -m unittest discover -s "$SKILL/tests" -v
 
 1. [Google AI StudioのAPI Keys](https://aistudio.google.com/api-keys)にログインし、**Create API key** を選びます。利用するGoogle Cloudプロジェクトを選択してください。見当たらなければ、[Googleのキー設定手順](https://ai.google.dev/gemini-api/docs/api-key)に従ってプロジェクトを作成またはインポートします。
 2. キーを `GEMINI_API_KEY` として**実行する端末**に設定します。既に設定済みならこの手順は不要です。キーはAIとの会話に貼らないでください。利用枠・課金条件はプロジェクトとモデルによって異なります。
-3. 承認済みのルールで `./nankuru check deck.pptx nankuru-work/rules.md --page 1` を実行します。プロバイダー指定を省くとGeminiです。
+3. 承認済みのルールで `./nankuru check deck.pptx nankuru-work/rules.md --page 1` を実行します。プロバイダー指定を省くとGemini Decisionです。
 
 キーを履歴に残さず、今の **zsh** セッションだけで使う例です。他のプロバイダーでは変数名をそれぞれ置き換えてください。
 
@@ -58,17 +62,31 @@ read -rs 'GEMINI_API_KEY?Gemini APIキー（非表示）: '; printf '\n'
 export GEMINI_API_KEY
 ```
 
-## OpenCodeの無料Jevで試す
+## OpenCodeの無料モデルで試す
 
-1. [OpenCode Console](https://opencode.ai/console)にサインインし、ワークスペースでAPIキーを作成します。`OPENCODE_API_KEY` として端末に設定してください。このSkillはOpenCodeの**推論API**を直接呼びます。OpenCode CLIのインストールや `/models` でのチャットモデル変更は不要です。
-2. [OpenCode公式のモデル一覧](https://opencode.ai/docs/console/models/)で `jev-1.13-free` が無料提供中であることを確認します。期間限定で、アカウントの利用条件は変わります。支払情報や購入を求められたら自動で進めず、条件を確認してください。
-3. ルールを承認した後、次のように **`--provider opencode-free`** を指定します。対象ページのPNGとルール文はOpenCode経由でJevに届きます。無料枠が使えない場合はエラーで停止し、有料モデルへは切り替えません。
+> [!WARNING]
+> OpenCodeの無料モデルでは、送った画像やルールがモデルの改善や学習に使われる場合があります。条件はモデルごとに違います。[OpenCodeのモデル一覧](https://opencode.ai/docs/console/models/#free-models)では、DeepSeek V4.1 Flash Freeは提供元が保存も学習もしないと書かれていますが、Jev 1.13 Freeには記載がありません。どちらも期間限定です。社外秘の資料には使わないでください。
+
+### 疑わしい項目を無料のDeepSeekに見てもらう
+
+1. [OpenCode](https://opencode.ai)をインストールします。`opencode --version` が表示されれば準備できています。
+2. 一次判定はGemini Decisionのまま、`--detail opencode` を付けます。疑わしい項目があったページの画像だけが、OpenCode経由で `deepseek-v4.1-flash-free` に届きます。
 
 ```sh
-./nankuru check deck.pptx nankuru-work/rules.md --provider opencode-free --page 1
+./nankuru check deck.pptx nankuru-work/rules.md --detail opencode
 ```
 
-確率がしきい値未満なら `REVIEW`（終了コード `3`）です。これは不合格でも通信失敗でもありません。該当ページを目視してください。Jevに位置や修正案の文章は生成させません。
+### 一次判定も無料のJevにする
+
+1. [OpenCode Console](https://opencode.ai/console)にサインインし、APIキーを作って `OPENCODE_API_KEY` に設定します。
+2. [モデル一覧](https://opencode.ai/docs/console/models/)で `jev-1.13-free` が無料提供中か確認します。支払情報や購入を求められたら自動で進めず、条件を確認してください。
+3. `--provider opencode-free` を付けます。無料枠が使えない場合はエラーで止まり、有料モデルには切り替えません。
+
+```sh
+./nankuru check deck.pptx nankuru-work/rules.md --provider opencode-free --detail opencode
+```
+
+確率がしきい値未満で `--detail` を付けなければ、`REVIEW`（終了コード `3`）です。不合格でも通信失敗でもありません。`nankuru-work/pages/` に保存された画像を見て判断してください。
 
 ## TypeSafe直結で使う
 
@@ -78,7 +96,7 @@ export GEMINI_API_KEY
 ./nankuru check deck.pptx nankuru-work/rules.md --provider typesafe --page 1
 ```
 
-どちらのJev経路でも、**疑わしいページだけGeminiにも送ってよい場合**は `GEMINI_API_KEY` を別途設定し、`--detail gemini` を追加します。この二次判定にはGoogle側の利用枠・料金が適用されます。Googleのキーが設定されているだけでは実行しません。
+どの経路でも、**疑わしいページをGemini Flashに見せてよい場合だけ** `--detail gemini` を付けます。Googleの通常モデルの料金がかかります。`GEMINI_API_KEY` が設定されているだけでは呼びません。
 
 ## うまくいかないとき
 
