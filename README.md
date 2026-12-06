@@ -1,6 +1,6 @@
-# nankuru
+# nankuru-slide
 
-AIが作ったスライドの「見た目チェック」を、Yes/Noだけ答える判定専用AIに任せて安くするツールです。Claude CodeやCodexなどのAIエージェント向けのSkillと、単体で動くCLIがあります。
+AIが作ったスライドの「見た目チェック」を、Yes/Noだけ答える判定専用AIに任せて安くするツールです。Claude CodeやCodexなどのAIエージェント向けのSkill `nankuru` と、単体で動くCLI `./nankuru` があります。
 
 [![nankuruの流れ。24項目をGemini Decisionで判定し、疑わしい5件だけをGemini Flashに回す](docs/hero.png)](demo/video/out/nankuru-intro.mp4)
 
