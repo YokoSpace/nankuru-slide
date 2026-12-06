@@ -17,4 +17,4 @@ description: nankuruでPowerPoint検査を始めるための環境を整える�
 3. APIキーはユーザー自身に端末で設定してもらう。会話に貼られたら使わず、再発行を勧める。
    - おすすめはGemini（`GEMINI_API_KEY`）。一次判定のGemini Decisionにだけ使う。疑わしい箇所は、このエージェント自身が画像を見る。
    - Googleの手続きが面倒なら、OpenCodeの無料モデル。送った資料が学習に使われる場合があると、選ぶ前に伝える。
-4. `doctor` がすべてOKになったら、[検査](../nankuru-test/SKILL.md)に進む。
+4. `doctor` がすべてOKになったら、[ルール設定](../nankuru-rule/SKILL.md)に進み、その後で[検査](../nankuru-test/SKILL.md)に進む。

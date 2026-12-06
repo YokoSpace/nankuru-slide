@@ -36,15 +36,17 @@ ROUTES = {
 DRAFT = """# nankuru チェックルール
 
 ## 必須
+- 誤字・脱字・変換ミスが見当たらない。
+- 文字が枠やスライドの外に切れたり、はみ出したりしていない。
+- 文字や図が意図せず重なって、読めなくなっている箇所がない。
+- 「［会場名を入力］」「ここにテキスト」など、作成者向けの未入力の仮文言が残っていない。
+- 「〜を実現します」「シームレス」「革新的」のような、AIが書いたような決まり文句が目立たない。
 
 ## 推奨
 """
 
 
-def load_rules(path, *, approve=False):
-    raw = path.read_bytes()
-    digest = hashlib.sha256(raw).hexdigest()
-    receipt = path.with_name(path.name + ".approved.sha256")
+def parse_rules(raw):
     severity = None
     rules = {}
     for line in raw.decode("utf-8").splitlines():
@@ -59,6 +61,14 @@ def load_rules(path, *, approve=False):
             rules[f"r{len(rules) + 1}"] = {"rule": line[2:].strip(), "severity": severity}
         else:
             raise ValueError("ルールは「## 必須」「## 推奨」の下に「- 条件」で記載してください")
+    return rules
+
+
+def load_rules(path, *, approve=False):
+    raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    receipt = path.with_name(path.name + ".approved.sha256")
+    rules = parse_rules(raw)
     if not 1 <= len(rules) <= 1000:
         raise ValueError("承認するルールは1〜1000件必要です")
     if approve:
@@ -66,6 +76,75 @@ def load_rules(path, *, approve=False):
     elif not receipt.is_file() or receipt.read_text().strip() != digest:
         raise ValueError("ルールが未承認または変更済みです。内容を確認して approve してください")
     return rules, digest
+
+
+def rules_receipt_matches(path, raw=None):
+    raw = path.read_bytes() if raw is None else raw
+    receipt = path.with_name(path.name + ".approved.sha256")
+    digest = hashlib.sha256(raw).hexdigest()
+    return receipt.is_file() and receipt.read_text().strip() == digest
+
+
+def print_rule_list(path):
+    raw = path.read_bytes()
+    rules = parse_rules(raw)
+    for rule_id, item in rules.items():
+        label = "必須" if item["severity"] == "error" else "推奨"
+        print(f"{rule_id} [{label}] {item['rule']}")
+    print("承認済み" if rules_receipt_matches(path, raw) else "未承認")
+
+
+def rule_list(args):
+    print_rule_list(args.rules)
+
+
+def canonical_rules(path, rules):
+    raw_lines = path.read_text(encoding="utf-8").splitlines()
+    title = raw_lines[0] if raw_lines and raw_lines[0].startswith("# ") else DRAFT.splitlines()[0]
+    required = [item["rule"] for item in rules.values() if item["severity"] == "error"]
+    recommended = [item["rule"] for item in rules.values() if item["severity"] == "warning"]
+    lines = [title, "", "## 必須"]
+    lines.extend(f"- {rule}" for rule in required)
+    lines.extend(["", "## 推奨"])
+    lines.extend(f"- {rule}" for rule in recommended)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def change_rules(args, operation):
+    path = args.rules
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(DRAFT, encoding="utf-8")
+    raw = path.read_bytes()
+    if not rules_receipt_matches(path, raw) and raw != DRAFT.encode("utf-8"):
+        raise ValueError("ルールファイルが手で編集されています。内容を確認して approve してから変更してください")
+    rules = parse_rules(raw)
+    if operation == "add":
+        text = args.text.strip()
+        if not text or "\n" in args.text or "\r" in args.text:
+            raise ValueError("ルールは空や改行を含まない1行で指定してください")
+        severity = "error" if args.severity == "必須" else "warning"
+        rules[f"r{len(rules) + 1}"] = {"rule": text, "severity": severity}
+    else:
+        if args.rule_id not in rules:
+            raise ValueError(f"ルールIDがありません: {args.rule_id}")
+        if len(rules) == 1:
+            raise ValueError("最後の1件は削除できません")
+        del rules[args.rule_id]
+        rules = {f"r{i + 1}": item for i, item in enumerate(rules.values())}
+    if not 1 <= len(rules) <= 1000:
+        raise ValueError("承認するルールは1〜1000件必要です")
+    canonical_rules(path, rules)
+    load_rules(path, approve=True)
+    print_rule_list(path)
+
+
+def rule_add(args):
+    change_rules(args, "add")
+
+
+def rule_remove(args):
+    change_rules(args, "remove")
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -609,6 +688,17 @@ def main():
     p.add_argument("--pages", help="例: 2,5-7（既定: 全ページ）")
     p.add_argument("--format", choices=("png", "pdf", "both"), default="png")
     p.add_argument("--dpi", type=int, default=150)
+    p = sub.add_parser("rule")
+    rsub = p.add_subparsers(dest="rule_command", required=True)
+    p = rsub.add_parser("list")
+    p.add_argument("rules", nargs="?", default=DEFAULT_RULES, type=Path)
+    p = rsub.add_parser("add")
+    p.add_argument("--severity", choices=("必須", "推奨"), required=True)
+    p.add_argument("text")
+    p.add_argument("rules", nargs="?", default=DEFAULT_RULES, type=Path)
+    p = rsub.add_parser("remove")
+    p.add_argument("rule_id")
+    p.add_argument("rules", nargs="?", default=DEFAULT_RULES, type=Path)
     p = sub.add_parser("work")
     wsub = p.add_subparsers(dest="work_command", required=True)
     p = wsub.add_parser("start")
@@ -639,6 +729,8 @@ def main():
             return doctor(args)
         elif args.command == "render":
             render(args)
+        elif args.command == "rule":
+            {"list": rule_list, "add": rule_add, "remove": rule_remove}[args.rule_command](args)
         elif args.command == "work":
             (work_start if args.work_command == "start" else work_finish)(args)
         else:

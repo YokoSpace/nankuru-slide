@@ -62,10 +62,11 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 | コマンド | すること |
 | --- | --- |
 | `/nankuru-setup` | 環境を確認し、APIキーの設定を案内する |
-| `/nankuru-test` | ルールをユーザーと決め、承認したルールで検査する |
+| `/nankuru-rule` | 資料ごとの検査ルールを対話で決める |
+| `/nankuru-test` | 承認したルールで検査する |
 | `/nankuru-make` | 構成案から、HTMLの試作を経てPPTXを作る。進み具合を `Proceeding.html` に図で表示する |
 
-エージェントは、ルールを勝手に決めません。ユーザーの希望とAIの提案を分けて見せ、承認された版だけで検査します。ルールを書き換えたら、承認し直すまで検査は動きません。
+エージェントは、ルールを勝手に決めません。ユーザーの希望とAIの提案を分けて見せ、承認された版だけで検査します。雛形には既定の5件が必須として入りますが、外したり推奨に下げたりできます。ルールを書き換えたら、承認し直すまで検査は動きません。
 
 修正を頼むと、前の版を `nankuru-work/` に残してから作業し、直したページを画像にしてチャットに送ります。スマホから操作していても確認できます。
 
@@ -96,6 +97,7 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 ./nankuru doctor                                   # 環境とキーの有無を確認
 ./nankuru init                                     # nankuru-work/rules.md にルールの雛形を作る
 ./nankuru approve                                  # ルールを読んで承認する
+./nankuru rule list|add|remove                   # ルールの確認・追加・削除
 ./nankuru check deck.pptx > nankuru-work/report.json
 ./nankuru render deck.pptx --pages 2,5 --out preview   # 指定ページをPNGにする
 ```

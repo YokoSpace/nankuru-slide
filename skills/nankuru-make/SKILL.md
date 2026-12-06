@@ -23,7 +23,7 @@ python3 "$NK/scripts/nankuru.py" progress outline --note "構成案を6枚に整
 | 4 | `html` | 1枚ずつHTMLで試作する。16:9固定、画像は `img/` を参照する |
 | 5 | `review` | HTMLを画像にして送り、直しを受ける。合意するまでPPTXにしない |
 | 6 | `pptx` | 合意したHTMLと同じ配置で、`pptx` SkillでPPTXを作る |
-| 7 | `check` | ユーザーとルールを決め、[検査](../nankuru-test/SKILL.md)する。違反を直して再検査する |
+| 7 | `check` | [ルール設定](../nankuru-rule/SKILL.md)でルールを決め、[検査](../nankuru-test/SKILL.md)する。違反を直して再検査する |
 
 完成したら `progress done` を記録し、PDFを添付して渡す。以降の修正は[修正の手順](../nankuru/SKILL.md#修正する)で行う。
 

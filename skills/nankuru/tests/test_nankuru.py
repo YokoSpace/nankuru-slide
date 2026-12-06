@@ -34,7 +34,7 @@ class Checks(unittest.TestCase):
     def test_approval_binds_content(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "rules.md"
-            path.write_text(nankuru.DRAFT)
+            path.write_text("# nankuru チェックルール\n\n## 必須\n\n## 推奨\n")
             with self.assertRaises(ValueError):
                 nankuru.load_rules(path, approve=True)
             path.write_text("## 必須\n- A\n## 推奨\n- B\n")
@@ -79,6 +79,78 @@ class Checks(unittest.TestCase):
         ]}), self.assertRaises(ValueError):
             nankuru.diagnose("img", self.rules, "key", "flash")
 
+
+class RuleCommands(unittest.TestCase):
+    def run_rule(self, func, **kwargs):
+        args = argparse.Namespace(**kwargs)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            func(args)
+        return out.getvalue()
+
+    def test_init_draft_has_five_required_defaults(self):
+        rules = nankuru.parse_rules(nankuru.DRAFT.encode("utf-8"))
+        self.assertEqual(len(rules), 5)
+        self.assertTrue(all(item["severity"] == "error" for item in rules.values()))
+        self.assertIn("誤字・脱字・変換ミス", rules["r1"]["rule"])
+
+    def test_add_creates_defaults_approved_and_appends_to_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.md"
+            out = self.run_rule(nankuru.rule_add, severity="推奨",
+                                text="ページ番号が見える。", rules=path)
+            rules, _digest = nankuru.load_rules(path)
+            self.assertEqual(len(rules), 6)
+            self.assertEqual(rules["r6"], {"rule": "ページ番号が見える。", "severity": "warning"})
+            self.assertIn("r6 [推奨] ページ番号が見える。", out)
+            self.assertTrue(out.rstrip().endswith("承認済み"))
+            text = path.read_text(encoding="utf-8")
+            self.assertLess(text.index("## 必須"), text.index("## 推奨"))
+            self.assertGreater(text.index("- ページ番号が見える。"), text.index("## 推奨"))
+
+    def test_remove_renumbers_and_stays_approved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.md"
+            self.run_rule(nankuru.rule_add, severity="必須", text="追加", rules=path)
+            before = nankuru.load_rules(path)[0]["r3"]["rule"]
+            self.run_rule(nankuru.rule_remove, rule_id="r2", rules=path)
+            rules, _digest = nankuru.load_rules(path)
+            self.assertEqual(len(rules), 5)
+            self.assertEqual(rules["r2"]["rule"], before)
+            self.assertNotIn("r6", rules)
+
+    def test_hand_edited_unapproved_file_is_not_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.md"
+            edited = nankuru.DRAFT.replace("## 推奨\n", "## 推奨\n- 手で足した\n")
+            path.write_text(edited, encoding="utf-8")
+            original = path.read_bytes()
+            with self.assertRaises(ValueError) as ctx:
+                self.run_rule(nankuru.rule_add, severity="必須", text="追加", rules=path)
+            self.assertIn("手で編集", str(ctx.exception))
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_remove_unknown_or_last_rule_and_newline_text_are_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.md"
+            path.write_text("## 必須\n- A\n", encoding="utf-8")
+            nankuru.load_rules(path, approve=True)
+            with self.assertRaises(ValueError):
+                self.run_rule(nankuru.rule_remove, rule_id="r9", rules=path)
+            with self.assertRaises(ValueError):
+                self.run_rule(nankuru.rule_remove, rule_id="r1", rules=path)
+            with self.assertRaises(ValueError):
+                self.run_rule(nankuru.rule_add, severity="必須", text="悪い\nルール", rules=path)
+            self.assertEqual(path.read_text(encoding="utf-8"), "## 必須\n- A\n")
+
+    def test_list_marks_fresh_init_unapproved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.md"
+            path.write_text(nankuru.DRAFT, encoding="utf-8")
+            out = self.run_rule(nankuru.rule_list, rules=path)
+            lines = out.strip().splitlines()
+            self.assertEqual(lines[0].split()[0], "r1")
+            self.assertIn("[必須]", lines[0])
+            self.assertEqual(lines[-1], "未承認")
 
 class Transport(unittest.TestCase):
     rules = {"r1": {"rule": "A", "severity": "error"},

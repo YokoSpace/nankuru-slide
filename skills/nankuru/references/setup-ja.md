@@ -19,7 +19,7 @@ CLIだけで判断まで済ませたい場合は、`--detail opencode` でOpenCo
 ```text
 この作業環境に nankuru を導入してください。
 https://github.com/YokoSpace/nankuru-slide の skills/ にある nankuru、nankuru-setup、
-nankuru-test、nankuru-make の4フォルダを、このエージェントが読めるSkillの場所に
+nankuru-test、nankuru-make、nankuru-rule の5フォルダを、このエージェントが読めるSkillの場所に
 同じ階層で置いてください。同名の既存Skillが違う内容なら上書きせず、私に聞いてください。
 次に nankuru/references/setup-ja.md を読み、python3 nankuru/scripts/nankuru.py doctor を
 実行して、NGの項目だけを直してください。
@@ -30,7 +30,7 @@ Pythonの依存は uv で作業用の仮想環境に入れ、システムのPyth
 最後に同梱のオフラインテストを実行し、doctor の結果と「/nankuru テストして」で使えることを教えてください。
 ```
 
-手作業なら、4フォルダを同じ階層に置きます。`nankuru-setup` などの3つは `../nankuru` のスクリプトを使うため、`nankuru` だけ欠けると動きません。以下の `SKILL` には `nankuru` フォルダの絶対パスを指定してください。
+手作業なら、5フォルダを同じ階層に置きます。`nankuru-setup` などの4つは `../nankuru` のスクリプトを使うため、`nankuru` だけ欠けると動きません。以下の `SKILL` には `nankuru` フォルダの絶対パスを指定してください。
 
 ## uvでローカル環境を準備する
 
