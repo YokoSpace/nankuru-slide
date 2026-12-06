@@ -2,7 +2,7 @@
 
 AIが作ったスライドの「見た目チェック」を、Yes/Noだけ答える判定専用AIに任せて安くするツールです。Claude CodeやCodexなどのAIエージェント向けのSkill `nankuru` と、単体で動くCLI `./nankuru` があります。
 
-https://github.com/user-attachments/assets/d059d431-273c-4b2a-8ad0-d133e3587119
+https://github.com/user-attachments/assets/6ce7d2f5-be77-4b87-9510-1944f9ea1b2a
 
 ## なぜ判定専用AIなのか
 

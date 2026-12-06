@@ -191,7 +191,7 @@ const SceneProse = () => {
     <Stage>
       <div style={{ position: "absolute", top: 70, left: 100, opacity: ease(frame, 4, 10) }}>
         <Tag color={AMBER} style={{ fontSize: 40, padding: "14px 26px" }}>
-          Flashで全ページ講評
+          AIエージェントで全ページ講評
         </Tag>
       </div>
       {Array.from({ length: 8 }, (_, i) => {
@@ -240,7 +240,7 @@ const SceneProse = () => {
         <br />
         毎回文章を書かせている
       </div>
-      <Sub delay={20}>画像を読めるAIに全ページを見せると、問題のないページにも、毎回講評を書かせることになります。</Sub>
+      <Sub delay={20}>AIエージェントに全ページを見せると、問題のないページにも、毎回講評を書かせることになります。</Sub>
     </Stage>
   );
 };
@@ -292,11 +292,11 @@ const SceneIdea = () => {
     <Stage>
       <SlideCard src="slides/slide-2.png" w={820} style={{ left: 90, top: 230 }} />
       <div style={{ position: "absolute", left: 90, top: 770, display: "flex", gap: 18, opacity: ease(frame, 210, 12) }}>
-        <Tag style={{ fontSize: 30 }}>Decision 入力 $0.10</Tag>
-        <Tag color={AMBER} style={{ fontSize: 30 }}>Flash 入力 $0.75・出力 $3.75</Tag>
+        <Tag style={{ fontSize: 26 }}>Decision 入力 $0.10</Tag>
+        <Tag color={AMBER} style={{ fontSize: 26 }}>通常モデル 入力 $0.75・出力 $3.75</Tag>
       </div>
       <div style={{ position: "absolute", left: 90, top: 845, fontSize: 24, color: SUB, opacity: ease(frame, 220, 10) }}>
-        100万トークンあたり（有料枠）
+        100万トークンあたり（例：Gemini Flashの有料枠）
       </div>
       <div style={{ position: "absolute", left: 960, top: 130, opacity: ease(frame, 10, 10) }}>
         <Tag style={{ fontSize: 34 }}>ルール：専門用語以外の英語を使わない</Tag>
@@ -306,7 +306,7 @@ const SceneIdea = () => {
           <Dial p={0.15} delay={20} />
           <div style={{ marginTop: 16, fontSize: 30, color: SUB, fontWeight: 700 }}>2枚目</div>
           <div style={{ marginTop: 10, opacity: ease(frame, 150, 10) }}>
-            <Tag color={AMBER} style={{ fontSize: 26 }}>→ Flashへ</Tag>
+            <Tag color={AMBER} style={{ fontSize: 26 }}>→ AIエージェントへ</Tag>
           </div>
         </div>
         <div style={{ textAlign: "center" }}>
@@ -356,7 +356,7 @@ const ScenePipeline = () => {
       <div style={{ position: "absolute", top: 60, left: 90, display: "flex", gap: 18, alignItems: "center", opacity: ease(frame, 4, 8) }}>
         <Tag style={{ fontSize: 34 }}>Decision 8コール</Tag>
         <span style={{ fontSize: 34, color: SUB }}>→</span>
-        <Tag color={AMBER} style={{ fontSize: 34 }}>Flash 4コール</Tag>
+        <Tag color={AMBER} style={{ fontSize: 34 }}>AIエージェント 4ページ</Tag>
       </div>
       {RULE_NAMES.map((name, col) => (
         <div
@@ -420,7 +420,7 @@ const ScenePipeline = () => {
           opacity: laneIn,
         }}
       >
-        疑わしい<span style={{ color: AMBER }}>5件</span>だけ、Flashへ
+        疑わしい<span style={{ color: AMBER }}>5件</span>だけ、AIエージェントへ
       </div>
       {CHECKS.map((c, i) => {
         const row = Math.floor(i / 3);
@@ -536,7 +536,7 @@ const ScenePipeline = () => {
         <span style={{ color: MINT, ...TNUM, fontSize: 56 }}>19</span>
         <span style={{ color: SUB, fontSize: 32 }}> 件はDecisionだけで合格</span>
       </div>
-      <Sub delay={15}>nankuruは、まず全ページをDecisionでふるいにかけ、疑わしいルールだけを、Flashに詳しく見てもらいます。</Sub>
+      <Sub delay={15}>nankuruは、まず全ページをDecisionでふるいにかけ、疑わしいルールだけを、いつものAIエージェントに見てもらいます。</Sub>
     </Stage>
   );
 };
@@ -626,7 +626,7 @@ const SceneResult = () => {
       </div>
       <div style={{ position: "absolute", top: 240, left: 140 }}>
         <div style={{ fontSize: 30, color: SUB, fontWeight: 700, marginBottom: 12 }}>費用</div>
-        <Bar label="Flashのみ" value={0.0216} max={0.0216} color={AMBER} money delay={16} />
+        <Bar label="AIエージェント" value={0.0216} max={0.0216} color={AMBER} money delay={16} />
         <Bar label="nankuru" value={0.0095} max={0.0216} color={MINT} money delay={26} />
         <div
           style={{
@@ -642,16 +642,16 @@ const SceneResult = () => {
       </div>
       <div style={{ position: "absolute", top: 560, left: 140 }}>
         <div style={{ fontSize: 30, color: SUB, fontWeight: 700, marginBottom: 12 }}>出力トークン</div>
-        <Bar label="Flashのみ" value={3677} max={3677} color={AMBER} delay={40} />
+        <Bar label="AIエージェント" value={3677} max={3677} color={AMBER} delay={40} />
         <Bar label="nankuru" value={1223} max={3677} color={MINT} delay={50} />
       </div>
       <div style={{ position: "absolute", top: 830, left: 140, fontSize: 40, fontWeight: 800, opacity: ease(frame, 90, 10) }}>
         見つけた違反は<span style={{ color: MINT }}>同じ3件</span>
       </div>
       <div style={{ position: "absolute", top: 900, left: 140, fontSize: 24, color: SUB, opacity: ease(frame, 100, 10) }}>
-        8枚・3ルール・1回の実測。料金は2026年12月時点の有料枠。
+        8枚・3ルール・1回の実測。通常モデルはGemini Flash。料金は2026年12月時点の有料枠。
       </div>
-      <Sub delay={12}>Flashだけで全部見た場合と同じ3件を見つけて、費用は56パーセント減りました。</Sub>
+      <Sub delay={12}>AIエージェントに全部見せた場合と同じ3件を見つけて、費用は56パーセント減りました。</Sub>
     </Stage>
   );
 };
@@ -699,7 +699,7 @@ export const Film = () => (
     <Sequence from={1755} durationInFrames={210}>
       <SceneResult />
     </Sequence>
-    <Sequence from={1965} durationInFrames={195}>
+    <Sequence from={1965} durationInFrames={315}>
       <SceneClose />
     </Sequence>
     <Voice file="n1.wav" from={20} />
@@ -708,6 +708,6 @@ export const Film = () => (
     <Voice file="n4.wav" from={920} />
     <Voice file="n5.wav" from={1280} />
     <Voice file="n6.wav" from={1770} />
-    <Voice file="n7.wav" from={1970} />
+    <Voice file="n7.wav" from={2040} />
   </Stage>
 );
