@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+import base64
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from google import genai
+from google.genai import types
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+CONVERT_SCRIPT = SCRIPT_DIR / "pptx_convert.sh"
+
+MODEL_ID = "gemini-decision-1"
+PASS_THRESHOLD = 0.5  # ルールを満たしている確率(noul)がこの値未満ならNG
+
+
+def parse_rules(rule_path: Path) -> list[dict]:
+    """pptx-rules.md の '- ' 行をルールとして抽出（## 必須 / ## 推奨 を判別）"""
+    rules = []
+    severity = "error"
+    idx = 0
+    for raw in rule_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line.startswith("##"):
+            severity = "warning" if "推奨" in line else "error"
+        elif line.startswith("- "):
+            idx += 1
+            rules.append({
+                "key": f"rule_{idx}",
+                "severity": severity,
+                "text": line[2:].strip(),
+            })
+    return rules
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: pstack-pptx-test <target.pptx> [rules.md]", file=sys.stderr)
+        sys.exit(2)
+
+    pptx_path = Path(sys.argv[1]).resolve()
+    rule_path = Path(sys.argv[2] if len(sys.argv) >= 3 else "pptx-rules.md").resolve()
+
+    if not pptx_path.is_file():
+        print(f"Error: PPTXが見つかりません: {pptx_path}", file=sys.stderr)
+        sys.exit(2)
+    if not rule_path.is_file():
+        print(f"Error: ルールファイルが見つかりません: {rule_path} (先に pstack-pptx-init を実行してください)", file=sys.stderr)
+        sys.exit(2)
+
+    rules = parse_rules(rule_path)
+    if not rules:
+        print("Error: ルールファイルに '- ' で始まるルールがありません", file=sys.stderr)
+        sys.exit(2)
+
+    # Decisions API 用の質問マップ（noul = Yes/No）を作成
+    questions = {
+        r["key"]: {
+            "type": "noul",
+            "instructions": f"添付されたスライド画像が、次の条件を満たしているか判定してください: {r['text']}",
+        }
+        for r in rules
+    }
+
+    # Decisions API は v1beta で提供
+    client = genai.Client(http_options=types.HttpOptions(api_version="v1beta"))
+    issues = []
+
+    # 1. PPTX -> PNG 変換
+    with tempfile.TemporaryDirectory(prefix="pstack_pptx_") as tmp_dir:
+        res = subprocess.run(
+            [str(CONVERT_SCRIPT), str(pptx_path), tmp_dir, "png", "150"],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            print(f"Error: PPTX変換に失敗しました\n{res.stderr}", file=sys.stderr)
+            sys.exit(2)
+
+        image_paths = sorted(Path(p) for p in res.stdout.strip().splitlines() if p)
+        if not image_paths:
+            print("Error: スライド画像が生成されませんでした", file=sys.stderr)
+            sys.exit(2)
+
+        # 2. スライドごとに gemini-decision-1 で全ルールを一括判定
+        for slide_no, img_path in enumerate(image_paths, start=1):
+            img_b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+            result = client.decisions.create(
+                model=MODEL_ID,
+                input=[
+                    {"type": "text", "text": f"スライド {slide_no} の品質チェック:\n"},
+                    {
+                        "type": "image",
+                        "data": img_b64,
+                        "mime_type": "image/png",
+                        "resolution": "high",  # 細かい文字潰れを見るため high 推奨
+                    },
+                ],
+                questions=questions,
+            )
+
+            for r in rules:
+                ans = result.answers[r["key"]]
+                prob_yes = ans.noul  # 0.01〜0.99（条件を満たしている確率）
+                if prob_yes < PASS_THRESHOLD:
+                    issues.append({
+                        "slide_no": slide_no,
+                        "rule": r["text"],
+                        "severity": r["severity"],
+                        "pass_prob": round(prob_yes, 4),
+                        "confidence": round(ans.confidence, 4),
+                    })
+
+    has_error = any(i["severity"] == "error" for i in issues)
+    output = {
+        "model": MODEL_ID,
+        "status": "FAIL" if has_error else "PASS",
+        "issues": issues,
+    }
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+    sys.exit(1 if has_error else 0)
+
+
+if __name__ == "__main__":
+    main()
