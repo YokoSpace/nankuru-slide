@@ -90,3 +90,18 @@ class CropPrintedPdf(unittest.TestCase):
 
         self.assertNotEqual(self.run_crop().returncode, 0)
         self.assertFalse(self.output.exists())
+
+    def test_centered_actual_size_slide_can_be_smaller_than_paper(self):
+        with self.pdf.open() as pdf:
+            pdf.set_metadata({"producer": "Microsoft: Print To PDF"})
+            page = pdf.new_page(width=612, height=792)
+            page.draw_rect(self.pdf.Rect(126, 108, 486, 684), color=None, fill=(0, 0, 1))
+            page.insert_text((140, 130), "Actual-size slide")
+            pdf.save(self.printed)
+
+        result = self.run_crop()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with self.pdf.open(self.output) as pdf:
+            self.assertEqual(pdf[0].mediabox, self.pdf.Rect(0, 0, 360, 576))
+            self.assertEqual(pdf[0].get_pixmap().pixel(2, 2), (0, 0, 255))
+            self.assertEqual(pdf[0].get_text().strip(), "Actual-size slide")

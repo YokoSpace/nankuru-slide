@@ -34,10 +34,13 @@ def slide_bounds(page, width, height):
             visible = bounds & paper
             tolerance = 0.25  # Printer coordinate rounding in points
             aspect_error = abs(bounds.width * height - bounds.height * width) / max(width, height)
+            fits_paper = (abs(bounds.width - paper.width) <= tolerance
+                          or abs(bounds.height - paper.height) <= tolerance)
+            actual_size = (abs(bounds.width - width) <= tolerance
+                           and abs(bounds.height - height) <= tolerance)
             if (not visible.is_empty
                     and aspect_error <= tolerance
-                    and (abs(bounds.width - paper.width) <= tolerance
-                         or abs(bounds.height - paper.height) <= tolerance)
+                    and (fits_paper or actual_size)
                     and abs((bounds.x0 + bounds.x1 - paper.width) / 2) <= tolerance
                     and abs((bounds.y0 + bounds.y1 - paper.height) / 2) <= tolerance
                     and all(abs(a - b) <= tolerance for a, b in zip(bounds, visible))):
