@@ -54,7 +54,7 @@ python -B -m unittest discover -s "$SKILL/tests" -v
 専用Windows VMのデスクトップにログインし、PowerPointと `Microsoft Print to PDF` を用意します。DockerでVMを起動する場合は、Linuxホスト上で [dockur/windows](https://github.com/dockur/windows) を使えます。Officeを未ライセンスで使う場合は、`Microsoft 365 Apps for enterprise` の [Viewer Mode](https://learn.microsoft.com/ja-jp/microsoft-365-apps/licensing-activation/overview-viewer-mode) を有効にします。
 
 1. Windowsの「プリンターとスキャナー」で、既定のプリンターを `Microsoft Print to PDF` に設定します。
-2. PowerPointの印刷レイアウトを「フル ページ サイズのスライド」に設定して、PowerPointを終了します。
+2. 変換対象のPPTXの印刷レイアウトを「フル ページ サイズのスライド」に設定しておきます。PowerPointを終了します。
 3. Windows VM内のWindows PowerShellで、リポジトリのルートから次のコマンドを実行します。
 
 ```powershell
@@ -66,6 +66,16 @@ PowerPointのウィンドウは表示されますが、変換中の画面操作�
 PDFの用紙サイズと余白は印刷設定に従います。変換中は専用VMで別の資料を開かず、変換は1件ずつ実行してください。
 
 Windows VMへPPTXを渡し、このコマンドで生成したPDFをホスト側に取り出してください。
+
+### PDFをスライドと同じサイズにする
+
+元のPPTXと印刷PDFを同じマシンに置き、リポジトリのルートから次のコマンドを実行します。
+
+```bash
+uv run --with pymupdf python skills/nankuru/scripts/pptx_crop_pdf.py deck.pptx deck.pdf deck-slide-size.pdf
+```
+
+用紙の余白を除き、PPTXに記録された幅と高さでPDFを作ります。スライド内の白い余白や、印刷PDFに含まれる選択可能な文字は保持されます。スライドの境界を特定できないページがある場合はエラーになり、出力ファイルは作成されません。
 
 ## GeminiのAPIキーを取得する
 
