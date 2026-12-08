@@ -49,6 +49,24 @@ python "$SKILL/scripts/nankuru.py" doctor
 python -B -m unittest discover -s "$SKILL/tests" -v
 ```
 
+## Windows VMのPowerPointでPDFに印刷する
+
+専用Windows VMのデスクトップにログインし、PowerPointと `Microsoft Print to PDF` を用意します。DockerでVMを起動する場合は、Linuxホスト上で [dockur/windows](https://github.com/dockur/windows) を使えます。Officeを未ライセンスで使う場合は、`Microsoft 365 Apps for enterprise` の [Viewer Mode](https://learn.microsoft.com/ja-jp/microsoft-365-apps/licensing-activation/overview-viewer-mode) を有効にします。
+
+1. Windowsの「プリンターとスキャナー」で、既定のプリンターを `Microsoft Print to PDF` に設定します。
+2. PowerPointの印刷レイアウトを「フル ページ サイズのスライド」に設定して、PowerPointを終了します。
+3. Windows VM内のWindows PowerShellで、リポジトリのルートから次のコマンドを実行します。
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy RemoteSigned -File .\skills\nankuru\scripts\pptx_print_pdf.ps1 -InputPptx .\deck.pptx -OutputPdf .\deck.pdf
+```
+
+PowerPointのウィンドウは表示されますが、変換中の画面操作は不要です。スクリプトは資料のコピーを読み取り専用で開いて印刷し、書き込み完了後に出力パスを表示します。出力先フォルダは事前に作成してください。同名のPDFがあるとエラーになります。
+
+PDFの用紙サイズと余白は印刷設定に従います。変換中は専用VMで別の資料を開かず、変換は1件ずつ実行してください。
+
+Windows VMへPPTXを渡し、このコマンドで生成したPDFをホスト側に取り出してください。
+
 ## GeminiのAPIキーを取得する
 
 1. [Google AI StudioのAPI Keys](https://aistudio.google.com/api-keys)にログインし、**Create API key** を選びます。利用するGoogle Cloudプロジェクトを選択してください。見当たらなければ、[Googleのキー設定手順](https://ai.google.dev/gemini-api/docs/api-key)に従ってプロジェクトを作成またはインポートします。
