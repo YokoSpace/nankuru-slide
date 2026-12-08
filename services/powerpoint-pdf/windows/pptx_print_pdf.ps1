@@ -115,7 +115,7 @@ try {
             throw "PowerPoint selected a different printer. Select '$printer' in the Windows guest."
         }
         if ($presentation.PrintOptions.OutputType -ne 1) {
-            throw 'PowerPoint print layout must be Full Page Slides.'
+            throw 'Save this presentation with the Full Page Slides print layout before converting.'
         }
         $presentation.PrintOut(1, $presentation.Slides.Count, $printedPdf, 1, -1)
         Wait-PrintedPdf $printedPdf

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "pptx_crop_pdf.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "pptx_crop_pdf.py"
 
 
 @unittest.skipUnless(importlib.util.find_spec("pymupdf"), "PyMuPDF is required")

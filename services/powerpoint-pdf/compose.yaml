@@ -1,0 +1,40 @@
+services:
+  windows:
+    image: dockurr/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
+    environment:
+      VERSION: "11l"
+      USERNAME: "Converter"
+      PASSWORD: "${NANKURU_WINDOWS_PASSWORD:?Set the Windows guest password}"
+      CPU_CORES: "${NANKURU_VM_CORES:-4}"
+      RAM_SIZE: "${NANKURU_VM_RAM:-8G}"
+      DISK_SIZE: "64G"
+      ADAPTER: "e1000e"
+      IP: "192.168.254.2"
+      SAMBA: "N"
+      BOOT_MODE: "windows_secure"
+      TPM: "Y"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:${NANKURU_VNC_PORT:-8006}:8006"
+    volumes:
+      - ./.runtime/windows.iso:/boot.iso:ro
+      - ./.runtime/windows:/storage
+      - ./oem:/oem:ro
+    restart: unless-stopped
+    stop_grace_period: 2m
+
+  bridge:
+    image: dockurr/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
+    network_mode: service:windows
+    entrypoint: ["python3", "-u", "/app/bridge.py"]
+    user: "${NANKURU_UID:-1000}:${NANKURU_GID:-1000}"
+    volumes:
+      - ./bridge.py:/app/bridge.py:ro
+      - ./windows:/app/windows:ro
+      - ./.runtime/odt.exe:/app/odt.exe:ro
+      - ./.runtime/jobs:/jobs
+    restart: unless-stopped
