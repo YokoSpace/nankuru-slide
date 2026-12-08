@@ -1,10 +1,17 @@
 services:
   windows:
     image: dockurr/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
+    entrypoint:
+      - /usr/bin/tini
+      - -s
+      - --
+      - /bin/bash
+      - -ec
+      - ': "$${PASSWORD:?Set NANKURU_WINDOWS_PASSWORD}"; exec /run/entry.sh'
     environment:
       VERSION: "11l"
       USERNAME: "Converter"
-      PASSWORD: "${NANKURU_WINDOWS_PASSWORD:?Set the Windows guest password}"
+      PASSWORD: "${NANKURU_WINDOWS_PASSWORD:-}"
       CPU_CORES: "${NANKURU_VM_CORES:-4}"
       RAM_SIZE: "${NANKURU_VM_RAM:-8G}"
       DISK_SIZE: "64G"
