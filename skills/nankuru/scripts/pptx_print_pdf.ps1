@@ -37,6 +37,20 @@ function Wait-PrintedPdf([string] $Path) {
     throw 'Microsoft Print to PDF did not finish writing a PDF within 120 seconds.'
 }
 
+function Assert-OpenablePptx([string] $Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        # Password-encrypted OOXML uses a compound file wrapper around the ZIP package.
+        $header = [byte[]]::new(8)
+        [void] $stream.Read($header, 0, $header.Length)
+        if ([BitConverter]::ToString($header) -eq 'D0-CF-11-E0-A1-B1-1A-E1') {
+            throw 'Input must be an unencrypted .pptx file.'
+        }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 $sessionId = [Diagnostics.Process]::GetCurrentProcess().SessionId
 if ($sessionId -eq 0) {
     throw 'Run the converter in a logged-in Windows desktop session.'
@@ -85,6 +99,7 @@ try {
     $deckCopy = Join-Path $workDir $sourceDeck.Name
     $printedPdf = Join-Path $workDir 'printed.pdf'
     Copy-Item -LiteralPath $sourceDeck.FullName -Destination $deckCopy
+    Assert-OpenablePptx $deckCopy
     $launchTime = Get-Date
     $powerPoint = New-Object -ComObject PowerPoint.Application
     try {
