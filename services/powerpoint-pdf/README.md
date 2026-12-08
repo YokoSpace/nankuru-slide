@@ -17,7 +17,7 @@ export NANKURU_WINDOWS_PASSWORD
 
 初回はWindowsのインストールと自動ログオンに続き、Office Deployment ToolがPowerPointを導入します。セットアップは [Viewer Mode](https://learn.microsoft.com/ja-jp/microsoft-365-apps/licensing-activation/overview-viewer-mode) と既定プリンターを設定し、変換タスクをログオン時に起動します。Windows 11 24H2の旧ビルドでPDFプリンターを有効にできない場合は、Microsoft Update CatalogからKB5043080とKB5129195を取得して適用し、再起動します。初回はOffice CDNとMicrosoft Update Catalogへの接続が必要です。
 
-変換タスクが起動すると `.runtime/jobs/ready` が更新されます。状態は `docker compose logs windows bridge`、セットアップのログは `.runtime/jobs/setup.log` で確認できます。必要ならLinuxサーバーのループバックに公開されるポート8006からVM画面を確認できます。
+変換タスクは専用ユーザーのOffice初回起動時のプライバシー設定を適用し、準備が整うと `.runtime/jobs/ready` が更新されます。状態は `docker compose logs windows bridge`、セットアップのログは `.runtime/jobs/setup.log` で確認できます。必要ならLinuxサーバーのループバックに公開されるポート8006からVM画面を確認できます。
 
 再起動には引数なしの `./start.sh` を使います。Windowsディスクとインストーラーは `.runtime/` に残ります。VMの停止は `docker compose stop` で行います。
 
