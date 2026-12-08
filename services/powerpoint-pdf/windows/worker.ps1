@@ -33,7 +33,12 @@ while ($true) {
                 Stop-Process -Force -ErrorAction SilentlyContinue
             [IO.File]::WriteAllText($errors, 'PowerPoint print timed out after 180 seconds.')
         }
-        if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $outputPdf)) {
+        $printed = Get-Item -LiteralPath $outputPdf -ErrorAction SilentlyContinue
+        if ($printed.Length -gt 256MB) {
+            [IO.File]::WriteAllText($errors, 'The printed PDF exceeds 256 MiB.')
+            $printed = $null
+        }
+        if ($process.ExitCode -ne 0 -or -not $printed) {
             if ((Get-Item -LiteralPath $errors).Length -eq 0) {
                 [IO.File]::WriteAllText($errors, "PowerPoint print failed with exit code $($process.ExitCode).")
             }

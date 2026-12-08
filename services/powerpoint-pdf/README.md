@@ -27,7 +27,7 @@ export NANKURU_WINDOWS_PASSWORD
 uv run --script convert.py /path/to/deck.pptx /path/to/deck.pdf
 ```
 
-PPTXの印刷レイアウトは「フル ページ サイズのスライド」を使います。入力PPTXは変更せず、出力先に同名ファイルがあればエラーになります。変換はVMごとに1件ずつで、同じVM内で別のPowerPoint資料を開くと変換を中止します。PDFの印刷は最長180秒で、Linux側が待つ時間は `--timeout` で変更できます。変換に使うフォントはWindowsゲストに用意してください。
+PPTXの印刷レイアウトは「フル ページ サイズのスライド」を使います。入力PPTXは変更せず、出力先に同名ファイルがあればエラーになります。変換はVMごとに1件ずつで、同じVM内で別のPowerPoint資料を開くと変換を中止します。印刷PDFの上限は256 MiB、印刷の制限時間は180秒です。Linux側が待つ時間は `--timeout` で変更できます。変換に使うフォントはWindowsゲストに用意してください。
 
 ## 検証する
 
