@@ -79,3 +79,14 @@ class CropPrintedPdf(unittest.TestCase):
 
         self.assertNotEqual(self.run_crop().returncode, 0)
         self.assertFalse(self.output.exists())
+
+    def test_centered_slide_shaped_artwork_is_not_the_boundary(self):
+        with self.pdf.open() as pdf:
+            pdf.set_metadata({"producer": "Microsoft: Print To PDF"})
+            page = pdf.new_page(width=612, height=792)
+            page.draw_rect(self.pdf.Rect(206, 236, 406, 556), color=None, fill=(0, 0, 1))
+            page.insert_text((100, 100), "Outside the artwork")
+            pdf.save(self.printed)
+
+        self.assertNotEqual(self.run_crop().returncode, 0)
+        self.assertFalse(self.output.exists())

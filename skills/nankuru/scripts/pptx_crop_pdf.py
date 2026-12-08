@@ -36,6 +36,8 @@ def slide_bounds(page, width, height):
             aspect_error = abs(bounds.width * height - bounds.height * width) / max(width, height)
             if (not visible.is_empty
                     and aspect_error <= tolerance
+                    and (abs(bounds.width - paper.width) <= tolerance
+                         or abs(bounds.height - paper.height) <= tolerance)
                     and abs((bounds.x0 + bounds.x1 - paper.width) / 2) <= tolerance
                     and abs((bounds.y0 + bounds.y1 - paper.height) / 2) <= tolerance
                     and all(abs(a - b) <= tolerance for a, b in zip(bounds, visible))):
