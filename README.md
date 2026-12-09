@@ -89,6 +89,8 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 
 ほかに必要なもの：Python 3.10以上、PowerPoint for MacまたはLibreOffice、`pdftoppm` または `pymupdf`。CLIだけで通常モデルを使う場合は [OpenCode](https://opencode.ai) も必要です。足りないものは `./nankuru doctor` で分かります。
 
+LinuxサーバーからWindows VM内のPowerPointでPDFを作るには、[PowerPoint PDF変換のセットアップ手順](services/powerpoint-pdf/README.md)を参照してください。
+
 **OpenCodeの無料モデルについて：** 送った画像やルールが、モデルの改善や学習に使われる場合があります。条件はモデルごとに違います。DeepSeek V4.1 Flash Freeは、提供元が保存も学習もしないと[OpenCodeの一覧](https://opencode.ai/docs/console/models/#free-models)に書かれています。Jev 1.13 Freeには記載がありません。社外秘の資料では、無料モデルを使わないでください。
 
 ## CLIで使う

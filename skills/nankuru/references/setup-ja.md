@@ -49,6 +49,10 @@ python "$SKILL/scripts/nankuru.py" doctor
 python -B -m unittest discover -s "$SKILL/tests" -v
 ```
 
+## Windows VMのPowerPointでPDFに印刷する
+
+LinuxホストでのVM起動、PowerPointの初期化、スライド寸法に合わせたPDFの生成は、[PowerPoint PDF変換のセットアップ手順](../../../services/powerpoint-pdf/README.md)を参照してください。
+
 ## GeminiのAPIキーを取得する
 
 1. [Google AI StudioのAPI Keys](https://aistudio.google.com/api-keys)にログインし、**Create API key** を選びます。利用するGoogle Cloudプロジェクトを選択してください。見当たらなければ、[Googleのキー設定手順](https://ai.google.dev/gemini-api/docs/api-key)に従ってプロジェクトを作成またはインポートします。
