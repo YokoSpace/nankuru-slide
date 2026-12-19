@@ -176,7 +176,7 @@ class Transport(unittest.TestCase):
 
     @staticmethod
     def fake_convert(cmd, **kw):
-        Path(cmd[3], "slide-1.png").write_bytes(Transport.png)
+        Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
 
     @staticmethod
     def approved_rules(tmp):
@@ -399,7 +399,7 @@ class Usage(unittest.TestCase):
 
     @staticmethod
     def fake_convert(cmd, **kw):
-        Path(cmd[3], "slide-1.png").write_bytes(Transport.png)
+        Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
 
     @staticmethod
     def approved_rules(tmp):
