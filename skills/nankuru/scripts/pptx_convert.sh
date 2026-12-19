@@ -8,6 +8,13 @@ set -euo pipefail
 #
 # stdout には生成したファイルのパスのみを出力する。診断メッセージは stderr へ。
 
+GUARD="$(dirname "$0")/conversion.py"
+if [ "${1:-}" != --worker ]; then
+  exec "${NANKURU_PYTHON:-python3}" "$GUARD" run "$0" "$@"
+fi
+WORK_DIR="$2"
+shift 2
+
 if [ "$#" -lt 2 ]; then
   echo "Usage: $0 <input.pptx> <output_dir> [pdf|png|both] [dpi]" >&2
   exit 1
@@ -50,12 +57,6 @@ if { [ "$FORMAT" = "png" ] || [ "$FORMAT" = "both" ]; } && compgen -G "$ABS_OUT_
   exit 1
 fi
 
-# PowerPointのサンドボックス回避用・ユニークな一時作業フォルダ
-OFFICE_TMP_ROOT="$HOME/Library/Group Containers/UBF8T346G9.Office/tmp_pptx_convert"
-mkdir -p "$OFFICE_TMP_ROOT"
-WORK_DIR="$(mktemp -d "$OFFICE_TMP_ROOT/job.XXXXXX")"
-trap 'rm -rf "$WORK_DIR"' EXIT
-
 WORK_PPTX="$WORK_DIR/$BASE_NAME"
 WORK_PDF="$WORK_DIR/${STEM}.pdf"
 
@@ -89,9 +90,25 @@ on run argv
   set inFile to POSIX file (item 1 of argv)
   set outFile to (POSIX file (item 2 of argv)) as text
   tell application "Microsoft PowerPoint"
-    set thePresentation to open inFile
-    save thePresentation in outFile as save as PDF
-    close thePresentation saving no
+    set thePresentation to missing value
+    try
+      with timeout of 100 seconds
+        set thePresentation to open inFile
+        save thePresentation in outFile as save as PDF
+      end timeout
+      with timeout of 10 seconds
+        close thePresentation saving no
+      end timeout
+    on error errText number errNo
+      if thePresentation is not missing value then
+        try
+          with timeout of 10 seconds
+            close thePresentation saving no
+          end timeout
+        end try
+      end if
+      error errText number errNo
+    end try
   end tell
 end run
 EOF
@@ -110,6 +127,8 @@ if [ ! -f "$WORK_PDF" ]; then
   echo "Error: Failed to convert PPTX to PDF." >&2
   exit 1
 fi
+
+"${NANKURU_PYTHON:-python3}" "$GUARD" verify "$WORK_PPTX" "$WORK_PDF"
 
 # 2. PDF の配置
 if [ "$FORMAT" = "pdf" ] || [ "$FORMAT" = "both" ]; then
@@ -144,5 +163,6 @@ for index, page in enumerate(doc, start=1):
 doc.close()
 PY
   fi
+  "${NANKURU_PYTHON:-python3}" "$GUARD" png "$WORK_PPTX" "$ABS_OUT_DIR"
   ls -1 "$ABS_OUT_DIR"/slide-*.png
 fi

@@ -266,11 +266,18 @@ def diagnose_opencode(png_bytes, suspects, model):
     with tempfile.TemporaryDirectory(prefix="nankuru-oc-") as tmp:
         page = Path(tmp) / "page.png"
         page.write_bytes(png_bytes)
+        # A private server must not inherit the user's plugins, credentials or agent.
+        config = {"permission": {"*": "deny"},
+                  "agent": {"slide": {"mode": "primary", "permission": {"*": "deny"}}}}
+        env = {"HOME": tmp, "PATH": os.defpath,
+               "OPENCODE_CONFIG_CONTENT": json.dumps(config)}
         try:
             proc = subprocess.run(
-                ["opencode", "run", "--archived", "-m", model, "-f", str(page),
+                [shutil.which("opencode") or "opencode", "run", "--archived",
+                 "--standalone", "--agent", "slide", "-m", model, "-f", str(page),
                  "--format", "json", detail_prompt(suspects)],
-                cwd=tmp, capture_output=True, text=True, timeout=300)
+                cwd=tmp, env=env, stdin=subprocess.DEVNULL,
+                capture_output=True, text=True, timeout=300)
         except subprocess.TimeoutExpired:
             raise ValueError("OpenCodeが時間内に応答しませんでした") from None
         if proc.returncode != 0:

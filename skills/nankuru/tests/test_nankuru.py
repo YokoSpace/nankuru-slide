@@ -470,6 +470,7 @@ class OpenCode(unittest.TestCase):
             if cmd[0] == "bash":
                 Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
                 return subprocess.CompletedProcess(cmd, 0, "", "")
+            seen["env"] = kw["env"]
             seen["cmd"] = cmd
             seen["cwd"] = kw.get("cwd")
             seen["files"] = sorted(os.listdir(kw["cwd"])) if kw.get("cwd") else None
@@ -510,7 +511,15 @@ class OpenCode(unittest.TestCase):
         self.assertEqual((suspect["stage"], suspect["verdict"]), ("detail", "fail"))
         self.assertEqual(suspect["evidence"], "欠落")
         cmd = seen["cmd"]
-        self.assertEqual(cmd[:3], ["opencode", "run", "--archived"])
+        self.assertEqual(cmd[:3], ["/fake/opencode", "run", "--archived"])
+        self.assertIn("--standalone", cmd)
+        self.assertEqual(cmd[cmd.index("--agent") + 1], "slide")
+        env = seen["env"]
+        self.assertEqual(set(env), {"HOME", "PATH", "OPENCODE_CONFIG_CONTENT"})
+        self.assertEqual(env["HOME"], seen["cwd"])
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        self.assertEqual(config["permission"], {"*": "deny"})
+        self.assertEqual(config["agent"]["slide"]["permission"], {"*": "deny"})
         self.assertEqual(cmd[cmd.index("-m") + 1], nankuru.OPENCODE_MODEL)
         self.assertEqual(Path(cmd[cmd.index("-f") + 1]).name, "page.png")
         self.assertTrue(Path(cmd[cmd.index("-f") + 1]).is_absolute())
