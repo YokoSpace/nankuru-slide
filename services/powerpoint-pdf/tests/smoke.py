@@ -7,8 +7,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from zipfile import ZipFile
 
 import pymupdf
+from lxml import etree
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -44,8 +46,22 @@ def verify_case(name, width, height, root):
     output = source.with_suffix(".pdf")
     deck.save(source)
 
+    if name == "square":
+        # Saved print settings can exclude hidden slides even with an explicit range.
+        original = root / "original.pptx"
+        source.rename(original)
+        with ZipFile(original) as src, ZipFile(source, "w") as dst:
+            for entry in src.infolist():
+                data = src.read(entry)
+                if entry.filename == "ppt/presProps.xml":
+                    props = etree.fromstring(data)
+                    props.insert(0, etree.Element(f"{{{props.nsmap['p']}}}prnPr", hiddenSlides="0"))
+                    data = etree.tostring(props)
+                dst.writestr(entry, data)
+    before = source.read_bytes()
     script = Path(__file__).resolve().parents[1] / "convert.py"
     subprocess.run([sys.executable, str(script), str(source), str(output)], check=True)
+    assert source.read_bytes() == before, name
     with pymupdf.open(output) as pdf:
         assert len(pdf) == 2, (name, len(pdf))
         for page in pdf:
