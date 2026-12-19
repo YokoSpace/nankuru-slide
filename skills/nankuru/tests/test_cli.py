@@ -52,6 +52,15 @@ class Cli(unittest.TestCase):
                 self.assertEqual(cli("doctor")[0], 0)
                 self.assertEqual(cli("doctor", "--provider", "gemini")[0], 2)
 
+    def test_doctor_checks_pdf_page_counter(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "dummy"}, clear=True), \
+                patch.object(nankuru.subprocess, "run", return_value=argparse.Namespace(stdout="soffice")), \
+                patch.object(nankuru.shutil, "which", side_effect=lambda name: name if name == "pdftoppm" else None), \
+                patch.object(nankuru, "can_import", return_value=False):
+            code, output, _ = cli("doctor")
+            self.assertEqual(code, 2)
+            self.assertIn("NG ページ数検証", output)
+
     def test_work_copy_paths_and_provider(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(nankuru, "check") as check, \
                 patch.dict(os.environ, {"NANKURU_PROVIDER": "typesafe"}):

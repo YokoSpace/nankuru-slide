@@ -57,6 +57,20 @@ try {
     New-Item -Path $office -Force | Out-Null
     New-ItemProperty -Path $office -Name ShownFirstRunOptin -PropertyType DWord -Value 1 -Force | Out-Null
 
+    # The Office first-run privacy dialog blocks PowerPoint COM calls.
+    $telemetry = 'HKCU:\Software\Policies\Microsoft\Office\Common\ClientTelemetry'
+    if (-not (Test-Path -LiteralPath $telemetry)) {
+        New-Item -Path $telemetry -Force | Out-Null
+    }
+    New-ItemProperty -Path $telemetry -Name SendTelemetry -PropertyType DWord -Value 3 -Force | Out-Null
+    $privacy = 'HKCU:\Software\Microsoft\Office\16.0\Common\Privacy\SettingsStore\Anonymous'
+    if (-not (Test-Path -LiteralPath $privacy)) {
+        New-Item -Path $privacy -Force | Out-Null
+    }
+    foreach ($notice in 'RequiredDiagnosticDataNoticeVersion', 'OptionalDiagnosticDataConsentVersion', 'ConnectedExperiencesNoticeVersion') {
+        New-ItemProperty -Path $privacy -Name $notice -PropertyType DWord -Value 1 -Force | Out-Null
+    }
+
     if (-not (Test-Path -LiteralPath $powerPoint)) {
         for ($attempt = 0; ; $attempt++) {
             try {

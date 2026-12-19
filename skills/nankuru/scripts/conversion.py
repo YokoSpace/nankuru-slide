@@ -60,7 +60,10 @@ def verify_pngs(deck, directory):
         raise ValueError(f"変換後の画像が元のスライド 1〜{expected} と一致しません")
 
 
-def run(script, *args, timeout=300):
+def run(script, *args, timeout=None):
+    if timeout is None:
+        backend = args[4] if len(args) > 4 else "local"
+        timeout = {"windows": 420, "windows-ssh": 480}.get(backend, 300)
     root = Path.home() / "Library/Group Containers/UBF8T346G9.Office/tmp_pptx_convert"
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root, prefix="job.") as work:

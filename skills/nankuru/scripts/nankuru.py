@@ -347,8 +347,9 @@ def diagnose(image, suspects, key, model):
     detail = validate_detail(json.loads(
         "".join(p["text"] for p in parts if not p.get("thought"))), suspects)
     um = mapping(result.get("usageMetadata", {}))
+    output = token_count(um, "candidatesTokenCount", None)
     usage = {"input": token_count(um, "promptTokenCount", None),
-             "output": token_count(um, "candidatesTokenCount") + token_count(um, "thoughtsTokenCount")}
+             "output": None if output is None else output + token_count(um, "thoughtsTokenCount")}
     return detail, usage
 
 
@@ -373,7 +374,7 @@ def diagnose_opencode(png_bytes, suspects, model):
         if proc.returncode != 0:
             raise ValueError(f"OpenCodeが失敗しました（終了コード {proc.returncode}）")
         parts = []
-        usage = {"input": 0, "output": 0}
+        input_counts, output_counts = [], []
         for line in proc.stdout.splitlines():
             try:
                 event = json.loads(line)
@@ -388,8 +389,11 @@ def diagnose_opencode(png_bytes, suspects, model):
                 parts.append(part["text"])
             elif event.get("type") == "step_finish":
                 tokens = mapping(part.get("tokens", {}))
-                usage["input"] += token_count(tokens, "input") + token_count(mapping(tokens.get("cache", {})), "read")
-                usage["output"] += token_count(tokens, "output") + token_count(tokens, "reasoning")
+                direct_input = token_count(tokens, "input", None)
+                direct_output = token_count(tokens, "output", None)
+                cache_read = token_count(mapping(tokens.get("cache", {})), "read")
+                input_counts.append(None if direct_input is None else direct_input + cache_read)
+                output_counts.append(None if direct_output is None else direct_output + token_count(tokens, "reasoning"))
         if not parts:
             raise ValueError("OpenCodeから応答テキストがありません")
         raw = "".join(parts).strip()
@@ -400,6 +404,8 @@ def diagnose_opencode(png_bytes, suspects, model):
             detail = json.loads(raw)
         except json.JSONDecodeError:
             raise ValueError("OpenCodeの応答を解析できません") from None
+        usage = {"input": total(input_counts) if input_counts else None,
+                 "output": total(output_counts) if output_counts else None}
         return validate_detail(detail, suspects), usage
 
 
@@ -525,7 +531,7 @@ def check(args):
         reused = []
         attempts = 0
         current = []
-        run_config = [1, digest, provider, decision_model, auto_pass, detail, detail_model, 150]
+        run_config = [2, digest, provider, decision_model, auto_pass, detail, detail_model, 150]
 
         def process(number):
             png = pages[number].read_bytes()
@@ -628,12 +634,25 @@ def doctor(args):
     line("OK" if py_ok else "NG", f"Python {sys.version.split()[0]}（3.10以上が必要）")
     uv = shutil.which("uv")
     line("OK" if uv else "--", f"uv（任意）: {uv or '見つかりません'}")
-    converter = subprocess.run(["bash", str(CONVERTER), "--doctor"], check=True,
-                               capture_output=True, text=True).stdout.strip()
+    backend = getattr(args, "backend", "local")
+    if backend == "local":
+        converter = subprocess.run(["bash", str(CONVERTER), "--doctor"], check=True,
+                                   capture_output=True, text=True).stdout.strip()
+        converter_hint = "PowerPoint または LibreOffice が必要"
+    elif backend == "windows":
+        converter = backend if WINDOWS_CONVERTER.is_file() and sys.platform.startswith("linux") and can_import("pymupdf") else None
+        converter_hint = "Linux上のWindows変換サービスとPyMuPDFが必要"
+    else:
+        ssh_host = os.environ.get("NANKURU_WINDOWS_SSH_HOST", "")
+        configured = re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", ssh_host)
+        converter = backend if WINDOWS_CONVERTER.is_file() and shutil.which("ssh") and configured else None
+        converter_hint = "変換サービス、ssh、NANKURU_WINDOWS_SSH_HOST が必要"
     line("OK" if converter else "NG",
-         f"変換ツール: {converter or 'PowerPoint または LibreOffice が必要'}")
+         f"変換ツール: {converter or converter_hint}")
     pdftoppm = shutil.which("pdftoppm")
-    fitz_ok = not pdftoppm and can_import("pymupdf")
+    fitz_ok = can_import("pymupdf")
+    page_counter = fitz_ok or shutil.which("pdfinfo")
+    line("OK" if page_counter else "NG", "ページ数検証: PyMuPDF または pdfinfo が必要" if not page_counter else "ページ数検証: 利用可能")
     rasterizer = f"pdftoppm ({pdftoppm})" if pdftoppm else ("PyMuPDF (pymupdf)" if fitz_ok else None)
     line("OK" if rasterizer else "NG",
          f"ラスタライザ: {rasterizer or 'pdftoppm または pymupdf が必要'}")
@@ -646,7 +665,7 @@ def doctor(args):
     for env in ("GEMINI_API_KEY", "TYPESAFE_API_KEY", "OPENCODE_API_KEY"):
         set_ = bool(os.environ.get(env))
         line("OK" if set_ else ("NG" if env == key_env else "--"), f"{env}: {'設定済み' if set_ else '未設定'}")
-    ready = py_ok and converter and rasterizer and (pil_ok or not needs_pil) and os.environ.get(key_env)
+    ready = py_ok and converter and rasterizer and page_counter and (pil_ok or not needs_pil) and os.environ.get(key_env)
     return 0 if ready else 2
 
 
@@ -974,7 +993,9 @@ def main():
                            help="--detail agent で疑わしいページ画像を保存する先")
         p.add_argument("rules", nargs="?", default=None if cmd == "check" else DEFAULT_RULES,
                        type=Path, help="既定は資料のフォルダの nankuru-work/rules.md")
-    add_provider(sub.add_parser("doctor", help="選んだ一次判定の環境を診断"))
+    p = sub.add_parser("doctor", help="一次判定と変換の環境を診断")
+    add_provider(p)
+    add_backend(p)
     p = sub.add_parser("render", help="PNGやPDFを出力")
     add_verbose(p)
     add_backend(p)
