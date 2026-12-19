@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $InputPptx,
     [Parameter(Mandatory = $true)]
-    [string] $OutputPdf
+    [string] $OutputPdf,
+    [string] $OwnerFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +52,42 @@ function Assert-OpenablePptx([string] $Path) {
     }
 }
 
+function Set-PrintHiddenSlidesInCopy([string] $Path) {
+    # Viewer Mode rejects writes to PrintOptions.PrintHiddenSlides (0x80048240).
+    # PrintOut includes hidden slides by default unless the deck has saved print options.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::Open($Path, 'Update')
+    try {
+        $entry = $zip.GetEntry('ppt/presProps.xml')
+        if (-not $entry) { return }
+        # Update mode buffers the entire entry when opening it.
+        if ($entry.Length -gt 4MB) { throw 'ppt/presProps.xml exceeds 4 MiB.' }
+        $settings = [Xml.XmlReaderSettings]::new()
+        $settings.MaxCharactersInDocument = 4MB
+        $settings.DtdProcessing = 'Prohibit'
+        $stream = $entry.Open()
+        try {
+            $xml = [Xml.XmlDocument]::new()
+            $xml.PreserveWhitespace = $true
+            $xml.XmlResolver = $null
+            $reader = [Xml.XmlReader]::Create($stream, $settings)
+            try { $xml.Load($reader) } finally { $reader.Dispose() }
+            $root = $xml.DocumentElement
+            $print = $root['prnPr', $root.NamespaceURI]
+            if ($print -and $print.GetAttribute('hiddenSlides') -notin '1', 'true') {
+                $print.SetAttribute('hiddenSlides', '1')
+                $stream.SetLength(0)
+                $stream.Position = 0
+                $xml.Save($stream)
+            }
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $zip.Dispose()
+    }
+}
+
 $sessionId = [Diagnostics.Process]::GetCurrentProcess().SessionId
 if ($sessionId -eq 0) {
     throw 'Run the converter in a logged-in Windows desktop session.'
@@ -76,7 +113,7 @@ if ($defaultPrinter.Name -ne $printer -or $defaultPrinter.DriverName -ne $printe
 }
 
 $jobId = [Guid]::NewGuid().ToString('N')
-$workDir = Join-Path ([IO.Path]::GetTempPath()) "nankuru-$jobId"
+$workDir = Join-Path $outputDir "nankuru-$jobId"
 $stagedPdf = Join-Path $outputDir ".nankuru-$jobId.tmp"
 $powerPoint = $null
 $process = $null
@@ -100,7 +137,9 @@ try {
     $printedPdf = Join-Path $workDir 'printed.pdf'
     Copy-Item -LiteralPath $sourceDeck.FullName -Destination $deckCopy
     Assert-OpenablePptx $deckCopy
+    Set-PrintHiddenSlidesInCopy $deckCopy
     $launchTime = Get-Date
+    $conversionFailed = $false
     $powerPoint = New-Object -ComObject PowerPoint.Application
     try {
         $instances = @(Get-Process -Name POWERPNT | Where-Object SessionId -eq $sessionId)
@@ -108,6 +147,10 @@ try {
             throw 'Could not identify the PowerPoint process started for this conversion.'
         }
         $process = $instances[0]
+        if ($OwnerFile) {
+            [IO.File]::WriteAllText("$OwnerFile.tmp", "$($process.Id) $($process.StartTime.ToUniversalTime().Ticks)")
+            [IO.File]::Move("$OwnerFile.tmp", $OwnerFile)
+        }
         $powerPoint.AutomationSecurity = 3  # msoAutomationSecurityForceDisable
         # msoTrue, msoFalse, msoTrue: read-only, named, with a window.
         $presentation = $powerPoint.Presentations.Open($deckCopy, -1, 0, -1)
@@ -119,22 +162,31 @@ try {
         }
         $presentation.PrintOut(1, $presentation.Slides.Count, $printedPdf, 1, -1)
         Wait-PrintedPdf $printedPdf
+    } catch {
+        $conversionFailed = $true
+        [Console]::Error.WriteLine("PowerPoint conversion failed at $($_.InvocationInfo.Line.Trim())")
+        throw
     } finally {
-        if ($null -ne $presentation) {
-            $presentation.Close()
-            [void] [Runtime.InteropServices.Marshal]::FinalReleaseComObject($presentation)
-        }
-        $closeProcess = $null -ne $process -and $powerPoint.Presentations.Count -eq 0
-        [void] [Runtime.InteropServices.Marshal]::FinalReleaseComObject($powerPoint)
-        if ($closeProcess -and -not $process.HasExited) {
-            # Viewer Mode denies Application.Quit and may leave the process running.
-            [void] $process.CloseMainWindow()
-            if (-not $process.WaitForExit(2000)) {
-                $process.Kill()
-                if (-not $process.WaitForExit(5000)) {
-                    throw 'The PowerPoint process started for this conversion did not exit.'
+        try {
+            if ($null -ne $presentation) {
+                $presentation.Close()
+                [void] [Runtime.InteropServices.Marshal]::FinalReleaseComObject($presentation)
+            }
+            $closeProcess = $null -ne $process -and $powerPoint.Presentations.Count -eq 0
+            [void] [Runtime.InteropServices.Marshal]::FinalReleaseComObject($powerPoint)
+            if ($closeProcess -and -not $process.HasExited) {
+                # Viewer Mode denies Application.Quit and may leave the process running.
+                [void] $process.CloseMainWindow()
+                if (-not $process.WaitForExit(2000)) {
+                    $process.Kill()
+                    if (-not $process.WaitForExit(5000)) {
+                        throw 'The PowerPoint process started for this conversion did not exit.'
+                    }
                 }
             }
+        } catch {
+            [Console]::Error.WriteLine("PowerPoint cleanup failed at $($_.InvocationInfo.Line.Trim()) $($_.Exception.Message)")
+            if (-not $conversionFailed) { throw }
         }
     }
     # Publish on the destination volume only after the spooler closes the PDF.

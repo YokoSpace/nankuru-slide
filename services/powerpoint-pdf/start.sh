@@ -38,4 +38,11 @@ if [[ "$#" == 2 ]]; then
     stage "$odt" .runtime/odt.exe
 fi
 [[ -s .runtime/windows.iso && -s .runtime/odt.exe ]] || { echo "Windows ISOとOffice Deployment Toolが必要です。" >&2; exit 1; }
+# Stage trusted setup files on the OEM volume, never download scripts over HTTP.
+mkdir -p .runtime/oem
+cp oem/install.bat oem/bootstrap.ps1 windows/*.ps1 windows/powerpoint.xml .runtime/oem/
+if [[ ! -s .runtime/oem/worker.token ]]; then
+    od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > .runtime/oem/worker.token
+fi
+rm -f .runtime/jobs/ready
 docker compose up -d

@@ -113,6 +113,13 @@ class RuleCommands(unittest.TestCase):
             self.assertLess(text.index("## 必須"), text.index("## 推奨"))
             self.assertGreater(text.index("- ページ番号が見える。"), text.index("## 推奨"))
 
+    def test_remove_missing_rules_creates_neither_rules_nor_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "new" / "rules.md"
+            with self.assertRaises(ValueError):
+                self.run_rule(nankuru.rule_remove, rule_id="r1", rules=path)
+            self.assertFalse(path.parent.exists())
+
     def test_remove_renumbers_and_stays_approved(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "rules.md"
@@ -169,7 +176,7 @@ class Transport(unittest.TestCase):
 
     @staticmethod
     def fake_convert(cmd, **kw):
-        Path(cmd[3], "slide-1.png").write_bytes(Transport.png)
+        Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
 
     @staticmethod
     def approved_rules(tmp):
@@ -392,7 +399,7 @@ class Usage(unittest.TestCase):
 
     @staticmethod
     def fake_convert(cmd, **kw):
-        Path(cmd[3], "slide-1.png").write_bytes(Transport.png)
+        Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
 
     @staticmethod
     def approved_rules(tmp):
@@ -463,6 +470,7 @@ class OpenCode(unittest.TestCase):
             if cmd[0] == "bash":
                 Path(cmd[3], "slide-1.png").write_bytes(PNG_BYTES)
                 return subprocess.CompletedProcess(cmd, 0, "", "")
+            seen["env"] = kw["env"]
             seen["cmd"] = cmd
             seen["cwd"] = kw.get("cwd")
             seen["files"] = sorted(os.listdir(kw["cwd"])) if kw.get("cwd") else None
@@ -503,7 +511,15 @@ class OpenCode(unittest.TestCase):
         self.assertEqual((suspect["stage"], suspect["verdict"]), ("detail", "fail"))
         self.assertEqual(suspect["evidence"], "欠落")
         cmd = seen["cmd"]
-        self.assertEqual(cmd[:3], ["opencode", "run", "--archived"])
+        self.assertEqual(cmd[:3], ["/fake/opencode", "run", "--archived"])
+        self.assertIn("--standalone", cmd)
+        self.assertEqual(cmd[cmd.index("--agent") + 1], "slide")
+        env = seen["env"]
+        self.assertEqual(set(env), {"HOME", "PATH", "OPENCODE_CONFIG_CONTENT"})
+        self.assertEqual(env["HOME"], seen["cwd"])
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        self.assertEqual(config["permission"], {"*": "deny"})
+        self.assertEqual(config["agent"]["slide"]["permission"], {"*": "deny"})
         self.assertEqual(cmd[cmd.index("-m") + 1], nankuru.OPENCODE_MODEL)
         self.assertEqual(Path(cmd[cmd.index("-f") + 1]).name, "page.png")
         self.assertTrue(Path(cmd[cmd.index("-f") + 1]).is_absolute())
@@ -608,6 +624,96 @@ class Work(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             nankuru.work_finish(args)
         return Path(out.getvalue().strip())
+
+    def test_invalid_start_creates_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            other = root / "notes.txt"
+            other.write_bytes(b"notes")
+            for deck in (root / "missing.pptx", other, root):
+                with self.subTest(deck=deck), self.assertRaises(ValueError):
+                    self.start(deck, (2025, 1, 1, 9, 0, 0))
+            with self.assertRaises(ValueError):
+                nankuru.work_start(argparse.Namespace(
+                    deck=self.make_deck(root), request=None, request_file=root / "missing.md"))
+            self.assertFalse((root / "nankuru-work").exists())
+            self.assertFalse((root / "img").exists())
+
+    def test_empty_original_and_multiple_decks_and_revisions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = root / "nankuru-work/original"
+            original.mkdir(parents=True)
+            deck = self.make_deck(root)
+            other = root / "other.PPTX"
+            other.write_bytes(b"other")
+            self.start(deck, (2025, 1, 1, 9, 0, 0))
+            self.start(other, (2025, 1, 2, 9, 0, 0))
+            self.assertEqual((original / other.name).read_bytes(), b"other")
+            deck.write_bytes(b"second")
+            copy = self.start(deck, (2025, 1, 3, 9, 0, 0))
+            copy.write_bytes(b"third")
+            saved = copy.parent / "base.pptx.bak"
+            self.assertEqual(saved.read_bytes(), b"second")
+            saved.unlink()
+            with self.assertRaises(ValueError):
+                self.finish(copy.parent)
+            self.assertEqual(deck.read_bytes(), b"second")
+            saved.write_bytes(b"second")
+            self.finish(copy.parent)
+            self.assertEqual(deck.read_bytes(), b"third")
+            self.assertEqual((original / deck.name).read_bytes(), b"PK-original")
+
+    def test_finish_rejects_invalid_paths_and_missing_records(self):
+        for case in ("rename", "move", "legacy", "backup", "changed backup", "missing deck",
+                     "linked deck", "linked copy", "linked backup", "linked log", "linked workdir"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                deck = self.make_deck(root)
+                copy = self.start(deck, (2025, 1, 1, 9, 0, 0))
+                copy.write_bytes(b"edited")
+                wdir = copy.parent
+                backup = wdir.parent / "original" / deck.name
+                if case == "rename":
+                    copy.rename(wdir / "other.pptx")
+                elif case == "move":
+                    wdir = wdir.rename(wdir.parent / "20250102-090000")
+                elif case == "legacy":
+                    (wdir / "source.json").unlink()
+                elif case == "backup":
+                    backup.unlink()
+                elif case == "changed backup":
+                    backup.write_bytes(b"changed")
+                elif case == "missing deck":
+                    deck.unlink()
+                elif case == "linked log":
+                    (root / "変更履歴.md").symlink_to(root / "log.md")
+                else:
+                    path = {"linked deck": deck, "linked copy": copy, "linked backup": backup,
+                            "linked workdir": wdir}[case]
+                    path.symlink_to(path.rename(path.with_name("saved")))
+                with self.assertRaises(ValueError) as error:
+                    self.finish(wdir)
+                if case == "legacy":
+                    self.assertIn("work start", str(error.exception))
+                if case == "missing deck":
+                    self.assertFalse(deck.exists())
+                else:
+                    self.assertEqual(deck.read_bytes(), b"PK-original")
+                self.assertFalse((root / "other.pptx").exists())
+                self.assertFalse((root / "変更履歴.md").exists())
+                self.assertFalse((wdir / "finished.sha256").exists())
+
+    def test_replace_failure_leaves_original_intact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            deck = self.make_deck(root)
+            copy = self.start(deck, (2025, 1, 1, 9, 0, 0))
+            copy.write_bytes(b"revision")
+            with patch.object(os, "replace", side_effect=OSError), self.assertRaises(OSError):
+                self.finish(copy.parent)
+            self.assertEqual(deck.read_bytes(), b"PK-original")
+            self.assertFalse((copy.parent / "finished.sha256").exists())
 
     def test_start_creates_original_and_second_leaves_it(self):
         with tempfile.TemporaryDirectory() as tmp:

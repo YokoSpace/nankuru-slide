@@ -3,11 +3,11 @@ param([switch] $AfterUpdate)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $bridge = 'http://192.168.254.1:8765'
+$headers = @{ Authorization = 'Bearer ' + (Get-Content -Raw "$root\worker.token").Trim() }
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $setupTask = 'NankuruPowerPointSetup'
 $workerTask = 'NankuruPowerPointWorker'
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
-$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 $printer = 'Microsoft Print to PDF'
 $feature = 'Printing-PrintToPDFServices-Features'
@@ -15,6 +15,8 @@ $powerPoint = "$env:ProgramFiles\Microsoft Office\root\Office16\POWERPNT.EXE"
 $restart = $false
 
 function Register-DesktopTask([string] $Name, [string] $Script, [string] $Options = '') {
+    $level = if ($Name -eq $workerTask) { 'Limited' } else { 'Highest' }
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel $level
     $arguments = "-NoProfile -NonInteractive -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$Script`" $Options"
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
     Register-ScheduledTask -TaskName $Name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
@@ -48,9 +50,6 @@ function Install-PrintToPdfUpdate {
 
 Start-Transcript -Path "$root\setup.log" -Append
 try {
-    foreach ($file in 'worker.ps1', 'pptx_print_pdf.ps1', 'powerpoint.xml') {
-        Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 "$bridge/$file" -OutFile "$root\$file"
-    }
     $licensing = 'HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\Licensing'
     New-Item -Path $licensing -Force | Out-Null
     New-ItemProperty -Path $licensing -Name ViewerMode -PropertyType DWord -Value 1 -Force | Out-Null
@@ -58,8 +57,30 @@ try {
     New-Item -Path $office -Force | Out-Null
     New-ItemProperty -Path $office -Name ShownFirstRunOptin -PropertyType DWord -Value 1 -Force | Out-Null
 
+    # The Office first-run privacy dialog blocks PowerPoint COM calls.
+    $telemetry = 'HKCU:\Software\Policies\Microsoft\Office\Common\ClientTelemetry'
+    if (-not (Test-Path -LiteralPath $telemetry)) {
+        New-Item -Path $telemetry -Force | Out-Null
+    }
+    New-ItemProperty -Path $telemetry -Name SendTelemetry -PropertyType DWord -Value 3 -Force | Out-Null
+    $privacy = 'HKCU:\Software\Microsoft\Office\16.0\Common\Privacy\SettingsStore\Anonymous'
+    if (-not (Test-Path -LiteralPath $privacy)) {
+        New-Item -Path $privacy -Force | Out-Null
+    }
+    foreach ($notice in 'RequiredDiagnosticDataNoticeVersion', 'OptionalDiagnosticDataConsentVersion', 'ConnectedExperiencesNoticeVersion') {
+        New-ItemProperty -Path $privacy -Name $notice -PropertyType DWord -Value 1 -Force | Out-Null
+    }
+
     if (-not (Test-Path -LiteralPath $powerPoint)) {
-        Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 "$bridge/odt.exe" -OutFile "$root\odt.exe"
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                Invoke-WebRequest -Headers $headers -UseBasicParsing -TimeoutSec 60 "$bridge/odt.exe" -OutFile "$root\odt.exe"
+                break
+            } catch {
+                if ($attempt -ge 59) { throw }
+                Start-Sleep -Seconds 5
+            }
+        }
         $signature = Get-AuthenticodeSignature "$root\odt.exe"
         if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
             throw 'Microsoft signature on the Office Deployment Tool could not be verified.'
@@ -73,7 +94,7 @@ try {
     }
     $officeVersion = (Get-Item -LiteralPath $powerPoint).VersionInfo.ProductVersion
     $expectedVersion = ([xml](Get-Content -LiteralPath "$root\powerpoint.xml" -Raw)).Configuration.Add.Version
-    if ($officeVersion -ne $expectedVersion) { throw "PowerPoint version $officeVersion does not match $expectedVersion." }
+    if ([version]$officeVersion -lt [version]$expectedVersion) { throw "PowerPoint version $officeVersion does not match $expectedVersion." }
     Write-Output "PowerPoint: $officeVersion"
 
     if (-not (Get-Printer -Name $printer -ErrorAction SilentlyContinue)) {
@@ -107,6 +128,10 @@ try {
     throw
 } finally {
     Stop-Transcript
-    Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 "$bridge/setup.log" -Method Put -InFile "$root\setup.log" | Out-Null
+    try {
+        Invoke-WebRequest -Headers $headers -UseBasicParsing -TimeoutSec 15 "$bridge/setup.log" -Method Put -InFile "$root\setup.log" | Out-Null
+    } catch {
+        Write-Warning "Could not upload setup.log: $_"
+    }
     if ($restart) { Restart-Computer -Force }
 }

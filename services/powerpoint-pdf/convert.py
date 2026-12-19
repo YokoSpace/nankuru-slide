@@ -5,17 +5,25 @@
 
 import argparse
 import fcntl
+import secrets
 import shutil
 import time
 from pathlib import Path
 from uuid import uuid4
 
-import pymupdf
-
-from pptx_crop_pdf import crop_printed_pdf, read_slide_size
+from pptx_crop_pdf import MAX_FILE, crop_printed_pdf, read_slide_size
 
 
 JOBS = Path(__file__).resolve().parent / ".runtime/jobs"
+
+
+def check_worker():
+    try:
+        age = time.time() - (JOBS / "ready").stat().st_mtime
+    except FileNotFoundError:
+        age = float("inf")
+    if not 0 <= age <= 30:
+        raise ValueError("Windowsワーカーの応答がありません。VMと変換タスクを確認してください。")
 
 
 def convert(pptx, output, timeout):
@@ -27,6 +35,14 @@ def convert(pptx, output, timeout):
         raise ValueError(f"出力先フォルダが存在しません。 {output.parent}")
     if not JOBS.is_dir():
         raise ValueError("先に start.sh で変換用のWindows VMを起動してください。")
+
+    if not pptx.is_file() or pptx.stat().st_size > MAX_FILE:
+        raise ValueError("256 MiB以内のPPTXファイルを指定してください。")
+    check_worker()
+    try:
+        import pymupdf
+    except ImportError:
+        raise ValueError("変換ホストにPyMuPDFが必要です。") from None
 
     with (JOBS / "lock").open("a") as lock:
         try:
@@ -48,6 +64,7 @@ def convert(pptx, output, timeout):
             shutil.copyfile(pptx, deck)
             read_slide_size(deck)
             # The guest can only see the job ID after the input copy is complete.
+            (job / "token").write_text(secrets.token_hex(32))
             pointer = job / "id"
             pointer.write_text(job.name)
             pointer.replace(current)
@@ -59,6 +76,8 @@ def convert(pptx, output, timeout):
                 if (job / "printed.pdf").is_file():
                     crop_printed_pdf(deck, job / "printed.pdf", output, pymupdf)
                     return
+                current.touch(exist_ok=True)
+                check_worker()
                 time.sleep(1)
             raise TimeoutError("Windows VMからのPDFを待機中にタイムアウトしました。")
         finally:
@@ -76,7 +95,7 @@ def main():
         parser.error("--timeout は正の秒数で指定してください。")
     try:
         convert(args.pptx, args.output_pdf, args.timeout)
-    except (OSError, ValueError, pymupdf.FileDataError) as error:
+    except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"{error}\n")
     print(args.output_pdf)
 

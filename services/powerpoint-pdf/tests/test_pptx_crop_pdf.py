@@ -21,9 +21,13 @@ class CropPrintedPdf(unittest.TestCase):
         self.deck = root / "deck.pptx"
         self.printed = root / "printed.pdf"
         self.output = root / "slide-size.pdf"
+        self.write_deck()
+
+    def write_deck(self, count=1):
         with ZipFile(self.deck, "w") as deck:
-            deck.writestr("ppt/presentation.xml", """
+            deck.writestr("ppt/presentation.xml", f"""
                 <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+                  <p:sldIdLst>{'<p:sldId/>' * count}</p:sldIdLst>
                   <p:sldSz cx="4572000" cy="7315200"/>
                 </p:presentation>
             """)
@@ -69,7 +73,18 @@ class CropPrintedPdf(unittest.TestCase):
             self.assertEqual(pdf[0].mediabox, self.pdf.Rect(0, 0, 360, 576))
             self.assertEqual(pdf[0].get_pixmap().pixel(2, 2), (0, 0, 255))
 
+    def test_missing_page_leaves_no_output(self):
+        self.write_deck(2)
+        with self.pdf.open() as pdf:
+            pdf.set_metadata({"producer": "Microsoft: Print To PDF"})
+            page = pdf.new_page(width=612, height=792)
+            page.draw_rect(self.pdf.Rect(58.5, 0, 553.5, 792), color=None, fill=(1, 1, 1))
+            pdf.save(self.printed)
+        self.assertNotEqual(self.run_crop().returncode, 0)
+        self.assertFalse(self.output.exists())
+
     def test_missing_boundary_on_later_page_leaves_no_output(self):
+        self.write_deck(2)
         with self.pdf.open() as pdf:
             pdf.set_metadata({"producer": "Microsoft: Print To PDF"})
             page = pdf.new_page(width=612, height=792)

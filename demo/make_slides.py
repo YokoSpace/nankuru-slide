@@ -3,7 +3,7 @@
 # dependencies = ["python-pptx>=1,<2", "pillow>=10"]
 # ///
 
-"""架空の市立図書館メモ風8枚デッキを生成する。出力は library.pptx のみ。
+"""架空の市立図書館メモ風8枚デッキを生成する。--extended では11枚の extended.pptx を生成する。
 
 LibreOffice が日本語フォントを描けない環境向けに、各文字列は
 /System/Library/Fonts のヒラギノ角ゴシックを Pillow で透明PNG化して貼る。
@@ -108,7 +108,7 @@ def label(slide, value, size_pt, color, *, bold, top_in, left_in=None, right_in=
     return pic
 
 
-def build(path):
+def build(path, extended=False):
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -129,8 +129,33 @@ def build(path):
             label(slide, number, 22, TEAL, bold=True, top_in=6.45, right_in=12.9)
             lines.append(number)
         slide.notes_slide.notes_text_frame.text = "\n".join(lines)
+    if extended:
+        for number, title in [(9, "予約手続き"), (10, "月別貸出冊数"), (11, "次回の説明会")]:
+            slide = prs.slides.add_slide(blank)
+            label(slide, title, 36, TEAL, bold=True, top_in=0.7, left_in=1)
+            if number == 9:
+                for i, cells in enumerate([("担当", "対応"), ("受付", "予約を Check する"),
+                                           ("案内", "［会場名を入力］")]):
+                    bar(slide, Inches(1), Inches(2+i), Inches(10), Inches(.025), TEAL)
+                    for x, value in zip((1.2, 5), cells):
+                        label(slide, value, 16, TEAL, bold=False, top_in=2.2+i, left_in=x)
+            elif number == 10:
+                for i, count in enumerate((30, 50, 80)):
+                    bar(slide, Inches(3), Inches(2+i), Inches(count/12), Inches(.55), TEAL)
+                    label(slide, f"{i+1}月", 16, TEAL, bold=True, top_in=2+i, left_in=1)
+                    label(slide, str(count), 14, TEAL, bold=False, top_in=2+i, left_in=3.1+count/12)
+                label(slide, "注：APIで集計", 9, TEAL, bold=False, top_in=6, left_in=1)
+            else:
+                label(slide, "申込方法は窓口でご案内します", 28, TEAL, bold=False, top_in=3, left_in=1)
+                label(slide, "開催場所：［会場名を入力］", 9, TEAL, bold=False, top_in=6, left_in=1)
+            if number != 9:
+                label(slide, str(number), 18, TEAL, bold=True, top_in=6.5, right_in=12.9)
     prs.save(path)
 
 
 if __name__ == "__main__":
-    build(Path(__file__).with_name("library.pptx"))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--extended", action="store_true")
+    extended = parser.parse_args().extended
+    build(Path(__file__).with_name("extended.pptx" if extended else "library.pptx"), extended)
