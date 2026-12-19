@@ -15,7 +15,9 @@ description: PowerPoint資料の作成・修正・見た目の検査をまとめ
 | 「構成案から作って」「新しく資料を作って」 | [新規作成](../nankuru-make/SKILL.md) |
 | 「ここを直して」「3枚目の表を変えて」 | 下の「修正する」 |
 
-`NK` はこのファイルがあるディレクトリの絶対パスとする。CLIは `python3 "$NK/scripts/nankuru.py"`。環境が整っているかは `doctor` で確かめる。
+元の資料の親フォルダ（新規は保存予定先）で実行する。作業コピーの検査でも起点は変えない。`PY` は導入時の仮想環境の Python の絶対パス（例 `PY="$PWD/.venv/bin/python"`）。仮想環境を使わないときだけ `PY=python3` とする。
+
+`NK` はこのファイルがあるディレクトリの絶対パスとする。CLIは `"$PY" "$NK/scripts/nankuru.py"`。環境が整っているかは `doctor` で確かめる。
 
 ## ユーザーはスマホで見ている
 
@@ -25,7 +27,7 @@ description: PowerPoint資料の作成・修正・見た目の検査をまとめ
 - 全体を見せるときはPDF、数ページならPNG。添付できない環境では、出力したパスを伝える。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" render deck.pptx --pages 3,5 --format png --out nankuru-work/preview-0312
+"$PY" "$NK/scripts/nankuru.py" render deck.pptx --pages 3,5 --format png --out nankuru-work/preview-0312
 ```
 
 ## 修正する
@@ -50,7 +52,7 @@ python3 "$NK/scripts/nankuru.py" render deck.pptx --pages 3,5 --format png --out
 1. 依頼を受けたら、依頼文をそのまま記録して作業フォルダを作る。表示されたパスの資料だけを編集する。
 
    ```sh
-   python3 "$NK/scripts/nankuru.py" work start deck.pptx --request "3枚目の表を2列にしてほしい"
+   "$PY" "$NK/scripts/nankuru.py" work start deck.pptx --request "3枚目の表を2列にしてほしい"
    ```
 
 2. 編集には `pptx` Skillを使う。新しい画像や動画は `img/` に置き、資料から参照する。
@@ -58,7 +60,7 @@ python3 "$NK/scripts/nankuru.py" render deck.pptx --pages 3,5 --format png --out
 4. 確認が取れたら、最新版をルートに戻し、変更内容を一文で残す。
 
    ```sh
-   python3 "$NK/scripts/nankuru.py" work finish nankuru-work/20261206-213000 --note "3枚目の表を2列にし、注釈を下に移した"
+   "$PY" "$NK/scripts/nankuru.py" work finish nankuru-work/20261206-213000 --note "3枚目の表を2列にし、注釈を下に移した"
    ```
 
 `finish` は作業中にルートの資料が書き換えられていると止まる。上書きせず、ユーザーにどちらを残すか聞く。

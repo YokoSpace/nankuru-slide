@@ -4,7 +4,7 @@ import argparse
 import base64
 import hashlib
 import html
-import importlib.util
+import importlib
 import io
 import json
 import os
@@ -324,6 +324,7 @@ def review_slide(number, image, rules, key, model, *, provider="gemini",
     elif suspects and detail == "opencode":
         details, detail_usage = diagnose_opencode(base64.b64decode(image), suspects, model)
     elif suspects:  # agent: 呼び出し元のエージェントが画像を見て判断する
+        image_dir.mkdir(parents=True, exist_ok=True)
         image_path = image_dir / f"slide-{number}.png"
         image_path.write_bytes(base64.b64decode(image))
     rows = []
@@ -377,17 +378,14 @@ def check(args):
         if not re.fullmatch(r"[A-Za-z0-9._/-]+", detail_model):
             raise ValueError("モデルIDが不正です")
     else:  # agent: ページ画像を保存して呼び出し元のエージェントに委ねる
-        image_dir = Path(args.images) / datetime.now().strftime("%Y%m%d-%H%M%S")
-        if image_dir.exists():
-            raise ValueError(f"出力先が既に存在します: {image_dir}")
-        image_dir.mkdir(parents=True)
+        image_dir = Path(args.images) / (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex)
     with tempfile.TemporaryDirectory(prefix="nankuru-") as tmp:
-        run_converter(args.deck, tmp, "png", 150)
+        run_converter(args.deck, tmp, "png", 150, verbose=getattr(args, "verbose", False))
         pages = {int(p.stem.split("-")[1]): p for p in Path(tmp).glob("slide-*.png")}
         if not pages or sorted(pages) != list(range(1, len(pages) + 1)):
             raise ValueError("変換後のページが空または不連続です")
         if args.page is not None and args.page not in pages:
-            raise ValueError("指定ページがありません")
+            raise ValueError(f"指定ページがありません（有効範囲 1–{len(pages)}）")
         checks = []
         usages = []
         selected = sorted(pages) if args.page is None else [args.page]
@@ -422,12 +420,31 @@ def total(values):
 CONVERTER = Path(__file__).with_name("pptx_convert.sh")
 
 
-def run_converter(deck, out_dir, fmt, dpi):
-    subprocess.run(["bash", str(CONVERTER), str(deck), str(out_dir), fmt, str(dpi)],
-                   stdout=subprocess.DEVNULL, check=True)
+def run_converter(deck, out_dir, fmt, dpi, *, verbose=False):
+    try:
+        subprocess.run(["bash", str(CONVERTER), str(deck), str(out_dir), fmt, str(dpi)],
+                       env={**os.environ, "NANKURU_PYTHON": sys.executable},
+                       stdout=subprocess.DEVNULL, stderr=None if verbose else subprocess.PIPE,
+                       check=True)
+    except subprocess.CalledProcessError as exc:
+        lines = (exc.stderr or b"").decode(errors="replace").splitlines()
+        reason = next((line for line in reversed(lines) if line.startswith("Error:")), None)
+        raise ValueError(reason or "変換に失敗しました。--verbose で詳細を確認してください") from None
 
 
-def doctor(_args):
+def can_import(module):
+    try:
+        importlib.import_module(module)
+    except (ImportError, OSError):
+        return False
+    return True
+
+
+def doctor(args):
+    provider = getattr(args, "provider", "gemini")
+    key_env = ROUTES[provider][1]
+    print(f"一次判定: {provider}")
+
     def line(mark, label):
         print(f"{mark} {label}")
 
@@ -435,30 +452,26 @@ def doctor(_args):
     line("OK" if py_ok else "NG", f"Python {sys.version.split()[0]}（3.10以上が必要）")
     uv = shutil.which("uv")
     line("OK" if uv else "--", f"uv（任意）: {uv or '見つかりません'}")
-    if Path("/Applications/Microsoft PowerPoint.app").exists():
-        converter = "Microsoft PowerPoint"
-    elif shutil.which("soffice"):
-        converter = f"soffice ({shutil.which('soffice')})"
-    else:
-        converter = None
+    converter = subprocess.run(["bash", str(CONVERTER), "--doctor"], check=True,
+                               capture_output=True, text=True).stdout.strip()
     line("OK" if converter else "NG",
          f"変換ツール: {converter or 'PowerPoint または LibreOffice が必要'}")
     pdftoppm = shutil.which("pdftoppm")
-    fitz_ok = importlib.util.find_spec("fitz") is not None
-    rasterizer = f"pdftoppm ({pdftoppm})" if pdftoppm else ("PyMuPDF (fitz)" if fitz_ok else None)
+    fitz_ok = not pdftoppm and can_import("pymupdf")
+    rasterizer = f"pdftoppm ({pdftoppm})" if pdftoppm else ("PyMuPDF (pymupdf)" if fitz_ok else None)
     line("OK" if rasterizer else "NG",
          f"ラスタライザ: {rasterizer or 'pdftoppm または pymupdf が必要'}")
-    pil_ok = importlib.util.find_spec("PIL") is not None
-    line("OK" if pil_ok else "--", f"Pillow（Jev用・任意）: {'あり' if pil_ok else 'なし'}")
+    pil_ok = can_import("PIL.Image")
+    needs_pil = provider != "gemini"
+    line("OK" if pil_ok else ("NG" if needs_pil else "--"), f"Pillow（Jevで必須）: {'あり' if pil_ok else 'なし'}")
     oc = shutil.which("opencode")
     line("OK" if oc else "--",
          f"opencode（任意・通常モデルを使う場合のみ）: {oc or '見つかりません'}")
-    any_key = False
     for env in ("GEMINI_API_KEY", "TYPESAFE_API_KEY", "OPENCODE_API_KEY"):
         set_ = bool(os.environ.get(env))
-        any_key = any_key or set_
-        line("OK" if set_ else "--", f"{env}: {'設定済み' if set_ else '未設定'}")
-    return 0 if py_ok and converter and rasterizer and any_key else 2
+        line("OK" if set_ else ("NG" if env == key_env else "--"), f"{env}: {'設定済み' if set_ else '未設定'}")
+    ready = py_ok and converter and rasterizer and (pil_ok or not needs_pil) and os.environ.get(key_env)
+    return 0 if ready else 2
 
 
 def parse_pages(spec):
@@ -488,17 +501,16 @@ def spec_label(pages):
 
 def load_fitz():
     try:
-        import fitz
+        import pymupdf as fitz
     except ImportError:
         raise ValueError("PDFのページ抽出に PyMuPDF が必要です（uv pip install pymupdf）") from None
     return fitz
 
 
 def write_pdf_subset(src_pdf, selected, dst):
-    doc = load_fitz().open(str(src_pdf))
-    doc.select([n - 1 for n in selected])
-    doc.save(str(dst))
-    doc.close()
+    with load_fitz().open(str(src_pdf)) as doc:
+        doc.select([n - 1 for n in selected])
+        doc.save(str(dst))
 
 
 def render(args):
@@ -506,22 +518,32 @@ def render(args):
     out_dir = Path(args.out)
     selected = parse_pages(args.pages) if args.pages else None
     with tempfile.TemporaryDirectory(prefix="nankuru-") as tmp:
-        run_converter(deck, tmp, "both", args.dpi)
-        pages = {int(p.stem.split("-")[1]): p for p in Path(tmp).glob("slide-*.png")}
-        if not pages or sorted(pages) != list(range(1, len(pages) + 1)):
-            raise ValueError("変換後のページが空または不連続です")
+        pdf_only = args.format == "pdf"
+        run_converter(deck, tmp, "pdf" if pdf_only else "both", args.dpi,
+                      verbose=getattr(args, "verbose", False))
         pdfs = sorted(Path(tmp).glob("*.pdf"))
         if not pdfs:
             raise ValueError("PDFが生成されませんでした")
-        selected = selected or sorted(pages)
-        if max(selected) > len(pages):
-            raise ValueError(f"指定ページがありません: {max(selected)}")
+        if pdf_only:
+            # An unfiltered PDF needs neither a rasterizer nor PyMuPDF.
+            all_pages = None
+            if selected:
+                with load_fitz().open(str(pdfs[0])) as doc:
+                    all_pages = list(range(1, doc.page_count + 1))
+        else:
+            pages = {int(p.stem.split("-")[1]): p for p in Path(tmp).glob("slide-*.png")}
+            all_pages = sorted(pages)
+            if not pages or all_pages != list(range(1, len(pages) + 1)):
+                raise ValueError("変換後のページが空または不連続です")
+        selected = selected or all_pages
+        if selected and max(selected) > len(all_pages):
+            raise ValueError(f"指定ページがありません: {max(selected)}（有効範囲 1–{len(all_pages)}）")
         copies = []
         if args.format in ("png", "both"):
             copies += [(pages[n], out_dir / f"slide-{n}.png") for n in selected]
         subset = None
         if args.format in ("pdf", "both"):
-            if selected == sorted(pages):
+            if selected == all_pages:
                 copies.append((pdfs[0], out_dir / f"{deck.stem}.pdf"))
             else:
                 subset = out_dir / f"{deck.stem}-p{spec_label(selected)}.pdf"
@@ -738,30 +760,43 @@ def progress(args):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    exits = "終了コード: 0 成功/PASS, 1 FAIL, 2 実行エラー, 3 REVIEW（正常なJSONと要目視画像を出力）"
+    parser = argparse.ArgumentParser(prog="nankuru", epilog=exits)
+    parser.add_argument("--verbose", action="store_true", help="変換ログを標準エラーに表示")
     sub = parser.add_subparsers(dest="command", required=True)
-    for cmd in ("init", "approve", "check"):
-        p = sub.add_parser(cmd)
+    def add_provider(p):
+        p.add_argument("--provider", choices=list(ROUTES),
+                       help="一次判定（既定は NANKURU_PROVIDER または gemini）")
+
+    def add_verbose(p):
+        p.add_argument("--verbose", action="store_true", default=argparse.SUPPRESS,
+                       help="変換ログを標準エラーに表示")
+
+    for cmd, label in (("init", "ルール案を作成"), ("approve", "確認済みルールを承認"),
+                       ("check", "スライドを検査しJSONを出力")):
+        p = sub.add_parser(cmd, help=label, epilog=exits if cmd == "check" else None)
         if cmd == "check":
             p.add_argument("deck", type=Path)
             p.add_argument("--page", type=int, help="指定したPDFページだけを送信")
-            p.add_argument("--provider", choices=list(ROUTES), default="gemini",
-                           help="一次判定プロバイダ")
+            add_provider(p)
+            add_verbose(p)
             p.add_argument("--detail", choices=("agent", "opencode", "gemini"), default=None,
                            help="二次判定（既定: agent＝画像を保存して呼び出し元に委ねる）")
             p.add_argument("--model", default=None,
                            help="二次判定モデル（--detail opencode/gemini 用、既定は経路ごと）")
-            p.add_argument("--images", default="nankuru-work/pages",
+            p.add_argument("--images", type=Path,
                            help="--detail agent で疑わしいページ画像を保存する先")
-        p.add_argument("rules", nargs="?", default=DEFAULT_RULES, type=Path)
-    sub.add_parser("doctor")
-    p = sub.add_parser("render")
+        p.add_argument("rules", nargs="?", default=None if cmd == "check" else DEFAULT_RULES,
+                       type=Path, help="既定は資料のフォルダの nankuru-work/rules.md")
+    add_provider(sub.add_parser("doctor", help="選んだ一次判定の環境を診断"))
+    p = sub.add_parser("render", help="PNGやPDFを出力")
+    add_verbose(p)
     p.add_argument("deck", type=Path)
     p.add_argument("--out", type=Path, required=True, help="出力先フォルダ")
     p.add_argument("--pages", help="例: 2,5-7（既定: 全ページ）")
     p.add_argument("--format", choices=("png", "pdf", "both"), default="png")
-    p.add_argument("--dpi", type=int, default=150)
-    p = sub.add_parser("rule")
+    p.add_argument("--dpi", type=int, default=150, help="画像解像度（36〜600、既定150）")
+    p = sub.add_parser("rule", help="ルールを一覧表示・追加・削除")
     rsub = p.add_subparsers(dest="rule_command", required=True)
     p = rsub.add_parser("list")
     p.add_argument("rules", nargs="?", default=DEFAULT_RULES, type=Path)
@@ -772,7 +807,7 @@ def main():
     p = rsub.add_parser("remove")
     p.add_argument("rule_id")
     p.add_argument("rules", nargs="?", default=DEFAULT_RULES, type=Path)
-    p = sub.add_parser("work")
+    p = sub.add_parser("work", help="修正作業を開始・終了")
     wsub = p.add_subparsers(dest="work_command", required=True)
     p = wsub.add_parser("start")
     p.add_argument("deck", type=Path)
@@ -782,12 +817,27 @@ def main():
     p = wsub.add_parser("finish")
     p.add_argument("workdir", type=Path)
     p.add_argument("--note", required=True)
-    p = sub.add_parser("progress")
+    p = sub.add_parser("progress", help="進捗を記録")
     p.add_argument("step", choices=[k for k, _l in STEPS] + ["done"])
     p.add_argument("--note")
     p.add_argument("--workdir", type=Path, default=Path("nankuru-work"))
     args = parser.parse_args()
+    if args.command in ("doctor", "check"):
+        args.provider = args.provider or os.environ.get("NANKURU_PROVIDER", "gemini")
+        if args.provider not in ROUTES:
+            parser.error("NANKURU_PROVIDER の指定が不正です")
+    if args.command == "render" and not 36 <= args.dpi <= 600:
+        parser.error("--dpi は36〜600で指定してください")
     try:
+        if args.command in ("check", "render") and not args.deck.is_file():
+            raise ValueError(f"資料が見つかりません: {args.deck}")
+        if args.command == "check":
+            root = args.deck.resolve().parent
+            if root.parent.name == "nankuru-work" and (
+                    root.name == "original" or (root / "base.sha256").is_file()):
+                root = root.parent.parent
+            args.rules = args.rules or root / DEFAULT_RULES
+            args.images = args.images or root / "nankuru-work/pages"
         if args.command == "init":
             args.rules.parent.mkdir(parents=True, exist_ok=True)
             with args.rules.open("x", encoding="utf-8") as out:

@@ -5,6 +5,8 @@ description: 文字の構成案からPowerPoint資料を新しく作る。「/na
 
 # 構成案から資料を作る
 
+元の資料の親フォルダ（新規は保存予定先）で実行する。作業コピーの検査でも起点は変えない。`PY` は導入時の仮想環境の Python の絶対パス（例 `PY="$PWD/.venv/bin/python"`）。仮想環境を使わないときだけ `PY=python3` とする。
+
 `NK` は `../nankuru` の絶対パス。作業ファイルは資料を置くフォルダの `nankuru-work/`、画像や動画は `img/` に置く。
 
 ## 進み具合を見せる
@@ -12,7 +14,7 @@ description: 文字の構成案からPowerPoint資料を新しく作る。「/na
 いまどの段階かが伝わらないと、ユーザーは不安になる。最初に下の7段階で進めると伝え、段階が変わるたびに記録する。`nankuru-work/Proceeding.html` に図入りの進捗が更新されるので、最初に一度だけパスを伝え、以降は節目ごとに画面を添付する。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" progress outline --note "構成案を6枚に整理"
+"$PY" "$NK/scripts/nankuru.py" progress outline --note "構成案を6枚に整理"
 ```
 
 | 段階 | `progress` の値 | やること |

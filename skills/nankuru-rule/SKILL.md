@@ -1,11 +1,13 @@
 ---
 name: nankuru-rule
-description: PowerPoint資料ごとの検査ルールを対話で決める。「/nankuru-rule」「ルールを決めたい」「チェック項目を追加して」「〇〇もチェックして」と頼まれたときに使う。nankuru-setupの直後に進む。nankuru Skillと同じ場所に置く。
+description: PowerPoint資料ごとの検査ルールを対話で決める。「/nankuru-rule」「ルールを決めたい」「チェック項目を追加して」「〇〇もチェックして」と頼まれたときに使う。nankuru Skillと同じ場所に置く。
 ---
 
 # 検査ルールを決める
 
-`NK` は `../nankuru` の絶対パス。CLIは `python3 "$NK/scripts/nankuru.py"`。
+元の資料の親フォルダ（新規は保存予定先）で実行する。作業コピーの検査でも起点は変えない。`PY` は導入時の仮想環境の Python の絶対パス（例 `PY="$PWD/.venv/bin/python"`）。仮想環境を使わないときだけ `PY=python3` とする。
+
+`NK` は `../nankuru` の絶対パス。CLIは `"$PY" "$NK/scripts/nankuru.py"`。
 
 ルールは資料ごとのもので、資料の隣の `nankuru-work/rules.md` に保存する。資料や作る人によって見たい箇所は違う。既定の5件だけが最初から入り、それ以外はすべてユーザーの選択である。自分の判断でルールを足さない。
 
@@ -14,13 +16,13 @@ description: PowerPoint資料ごとの検査ルールを対話で決める。「
 `nankuru-work/rules.md` がなければ作る。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" init nankuru-work/rules.md
+"$PY" "$NK/scripts/nankuru.py" init nankuru-work/rules.md
 ```
 
 次に一覧を見る。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" rule list
+"$PY" "$NK/scripts/nankuru.py" rule list
 ```
 
 既定の5件を見せ、次のどれにするか1問だけ聞く。
@@ -34,7 +36,7 @@ python3 "$NK/scripts/nankuru.py" rule list
 「全部使う」または「変えない」で一覧が未承認なら、内容を確かめた上で承認する。既存のファイルを変えないときは、全文を見せて承認をもらってから実行する。追加や削除をしたときは、コマンドが承認まで済ませる。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" approve nankuru-work/rules.md
+"$PY" "$NK/scripts/nankuru.py" approve nankuru-work/rules.md
 ```
 
 ## 2. 見てほしいことを聞く
@@ -75,15 +77,15 @@ python3 "$NK/scripts/nankuru.py" approve nankuru-work/rules.md
 曖昧なら、この形を見せる前に1問だけ確かめる。「直したい」なら直して再度聞く。明示の「はい」があったときだけ登録する。同意を推測しない。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" rule add --severity 必須 "ここに確かめた条件"
+"$PY" "$NK/scripts/nankuru.py" rule add --severity 必須 "ここに確かめた条件"
 ```
 
 ## 4. 一覧を見せて検査へ進む
 
-変更のたびに `rule list` の結果を短く見せる。終わったら[検査](../nankuru-test/SKILL.md)へ進む。
+変更のたびに `rule list` の結果を短く見せる。検査の依頼があり、PPTXが用意できたら[検査](../nankuru-test/SKILL.md)へ進む。新規作成の途中なら作成に戻る。
 
 `rule add` が手で編集されたファイルだと拒否したら、ファイル全文を見せて承認をもらい、次を実行してから同じ追加をやり直す。
 
 ```sh
-python3 "$NK/scripts/nankuru.py" approve nankuru-work/rules.md
+"$PY" "$NK/scripts/nankuru.py" approve nankuru-work/rules.md
 ```

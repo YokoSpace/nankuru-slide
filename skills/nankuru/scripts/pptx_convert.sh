@@ -8,6 +8,27 @@ set -euo pipefail
 #
 # stdout には生成したファイルのパスのみを出力する。診断メッセージは stderr へ。
 
+powerpoint_available() {
+  [ -d "/Applications/Microsoft PowerPoint.app" ] && return 0
+  [ -d "$HOME/Applications/Microsoft PowerPoint.app" ] && return 0
+  osascript -e 'id of application "Microsoft PowerPoint"' >/dev/null 2>&1
+}
+
+find_soffice() {
+  command -v soffice 2>/dev/null && return 0
+  local app_bin="/Applications/LibreOffice.app/Contents/MacOS/soffice"
+  [ -x "$app_bin" ] && printf '%s\n' "$app_bin"
+}
+
+if [ "${1:-}" = --doctor ] && [ "$#" -eq 1 ]; then
+  if powerpoint_available; then
+    echo "Microsoft PowerPoint"
+  else
+    find_soffice || true
+  fi
+  exit 0
+fi
+
 GUARD="$(dirname "$0")/conversion.py"
 if [ "${1:-}" != --worker ]; then
   exec "${NANKURU_PYTHON:-python3}" "$GUARD" run "$0" "$@"
@@ -62,20 +83,8 @@ WORK_PDF="$WORK_DIR/${STEM}.pdf"
 
 cp "$ABS_INPUT" "$WORK_PPTX"
 
-powerpoint_available() {
-  [ -d "/Applications/Microsoft PowerPoint.app" ] && return 0
-  [ -d "$HOME/Applications/Microsoft PowerPoint.app" ] && return 0
-  osascript -e 'id of application "Microsoft PowerPoint"' >/dev/null 2>&1
-}
-
-find_soffice() {
-  command -v soffice 2>/dev/null && return 0
-  local app_bin="/Applications/LibreOffice.app/Contents/MacOS/soffice"
-  [ -x "$app_bin" ] && printf '%s\n' "$app_bin"
-}
-
 uri_encode_path() {
-  python3 - "$1" <<'PY' 2>/dev/null || printf '%s' "$1" | sed -e 's/ /%20/g'
+  "${NANKURU_PYTHON:-python3}" - "$1" <<'PY' 2>/dev/null || printf '%s' "$1" | sed -e 's/ /%20/g'
 import sys
 import urllib.parse
 sys.stdout.write(urllib.parse.quote(sys.argv[1]))
@@ -141,7 +150,7 @@ if [ "$FORMAT" = "png" ] || [ "$FORMAT" = "both" ]; then
   if command -v pdftoppm >/dev/null 2>&1; then
     pdftoppm -png -r "$DPI" "$WORK_PDF" "$ABS_OUT_DIR/slide"
   else
-    python3 - "$WORK_PDF" "$ABS_OUT_DIR" "$DPI" <<'PY'
+    "${NANKURU_PYTHON:-python3}" - "$WORK_PDF" "$ABS_OUT_DIR" "$DPI" <<'PY'
 import sys
 
 try:

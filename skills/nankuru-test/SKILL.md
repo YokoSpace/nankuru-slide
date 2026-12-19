@@ -5,22 +5,24 @@ description: PowerPoint資料の見た目を、ユーザーと決めたルール
 
 # スライドを検査する
 
-`NK` は `../nankuru` の絶対パス。CLIは `python3 "$NK/scripts/nankuru.py"`。初回は `doctor` を実行し、NGがあれば[導入](../nankuru-setup/SKILL.md)に進む。
+元の資料の親フォルダ（新規は保存予定先）で実行する。作業コピーの検査でも起点は変えない。`PY` は導入時の仮想環境の Python の絶対パス（例 `PY="$PWD/.venv/bin/python"`）。仮想環境を使わないときだけ `PY=python3` とする。
+
+`NK` は `../nankuru` の絶対パス。CLIは `"$PY" "$NK/scripts/nankuru.py"`。導入時の経路名を `NANKURU_PROVIDER` に設定する（未設定なら `gemini` を候補にする）。`doctor --provider "$NANKURU_PROVIDER"` を実行し、NGがあれば[導入](../nankuru-setup/SKILL.md)に進む。
 
 ## しくみ
 
-PPTXを手元でページごとのPNGにし、1ページにつき1回、Gemini Decisionに「この画像はルールNを満たすか」を全ルールまとめて尋ねる。返るのはルールごとの確率だけで、文章は生成しない。確率が0.80未満のルールは `uncertain` になり、そのページの画像が `nankuru-work/pages/` に保存される。**その画像はあなた（このエージェント）が見て判定する。** 外部の通常モデルは呼ばない。元のPPTX、ノート、PDFは送らない。
+PPTXを手元でページごとのPNGにし、1ページにつき1回、選んだ一次判定モデルに「この画像はルールNを満たすか」を全ルールまとめて尋ねる。返るのはルールごとの確率だけで、文章は生成しない。確率が0.80未満のルールは `uncertain` になり、そのページの画像が `nankuru-work/pages/` に保存される。**その画像はあなた（このエージェント）が見て判定する。** 外部の通常モデルは呼ばない。元のPPTX、ノート、PDFは送らない。
 
 ## 1. ルールを決める
 
 承認済みの `nankuru-work/rules.md` がなければ、[ルール設定](../nankuru-rule/SKILL.md)に従って決める。既に承認済みなら聞き直さない。
 
-送信先とページを確認する。既定はGoogle。拒否されたら実行しない。承認されていないルールで `check` は動かない。
+選んだ送信先とページを確認する。拒否されたら実行しない。承認されていないルールで `check` は動かない。
 
 ## 2. 検査する
 
 ```sh
-python3 "$NK/scripts/nankuru.py" check deck.pptx nankuru-work/rules.md > nankuru-work/report.json
+"$PY" "$NK/scripts/nankuru.py" check deck.pptx --provider "$NANKURU_PROVIDER" > nankuru-work/report.json
 ```
 
 - `--page 3` でそのページだけ送る。その場合は全体の合格を名乗らない。

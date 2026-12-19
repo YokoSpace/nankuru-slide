@@ -87,7 +87,14 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 - おすすめはGeminiです。[Google AI Studio](https://aistudio.google.com/api-keys)でキーを作り、`GEMINI_API_KEY` に設定します。標準ではDecisionにだけ使います。
 - Googleの設定が面倒なら、[OpenCodeの無料モデル](skills/nankuru/references/setup-ja.md#opencodeの無料モデルで試す)で試せます。
 
-ほかに必要なもの：Python 3.10以上、PowerPoint for MacまたはLibreOffice、`pdftoppm` または `pymupdf`。CLIだけで通常モデルを使う場合は [OpenCode](https://opencode.ai) も必要です。足りないものは `./nankuru doctor` で分かります。
+検査には Python 3.10以上、Bash、下表の変換ツール、画像化用の `pdftoppm` または `pymupdf` が必要です。PDFのページ抽出には `pymupdf`、Jevには Pillow、`--detail opencode` には [OpenCode](https://opencode.ai) も使います。新規作成・修正には別途エージェントのPPTX編集機能（`pptx` Skillなど）、HTML試作の確認にはブラウザが必要です。
+
+| 環境 | PPTXからPDFへの変換 |
+| --- | --- |
+| macOS | PowerPoint for Mac または LibreOffice |
+| Linux | LibreOffice |
+| Windows ネイティブ | Bash版CLIの直接実行は対象外 |
+| Linux上のWindows VM | [別サービス](services/powerpoint-pdf/README.md)でPowerPoint印刷。CLIからの自動呼び出しはなし |
 
 LinuxサーバーからWindows VM内のPowerPointでPDFを作るには、[PowerPoint PDF変換のセットアップ手順](services/powerpoint-pdf/README.md)を参照してください。
 
@@ -95,18 +102,26 @@ LinuxサーバーからWindows VM内のPowerPointでPDFを作るには、[PowerP
 
 ## CLIで使う
 
+元資料の親フォルダで実行します。以下はリポジトリ直下に資料がある例です。別の場所では `./nankuru` を絶対パスに置き換え、仮想環境は事前に有効にしてください。`check` の既定ルールと画像保存先は元資料の隣です。明示した相対パスは実行場所を基準にします。
+一次判定は `--provider`、環境変数 `NANKURU_PROVIDER`、`gemini` の順で決まります。たとえば `export NANKURU_PROVIDER=typesafe` で同じシェルの診断と検査に適用できます。
+
 ```sh
 ./nankuru doctor                                   # 環境とキーの有無を確認
 ./nankuru init                                     # nankuru-work/rules.md にルールの雛形を作る
-./nankuru approve                                  # ルールを読んで承認する
-./nankuru rule list|add|remove                   # ルールの確認・追加・削除
+./nankuru rule list                                # 一覧を読み、必要なら rule add / remove で調整
+```
+
+内容を確認し、合意したら承認して検査します。
+
+```sh
+./nankuru approve
 ./nankuru check deck.pptx > nankuru-work/report.json
 ./nankuru render deck.pptx --pages 2,5 --out preview   # 指定ページをPNGにする
 ```
 
 `check` は標準で、疑わしい項目を「要目視」にし、そのページの画像を `nankuru-work/pages/` に保存します。エージェントや人が、その画像を見て判断します。CLIだけで判断まで済ませるなら `--detail opencode`（無料のDeepSeek）か `--detail gemini`（Gemini Flash、有料）を付けます。一次判定を無料のJevにするなら `--provider opencode-free` です。
 
-終了コードは、`0` 合格、`1` 必須ルールの違反、`2` 検査できなかった、`3` 要目視です。レポートの `usage` に、実際に使ったトークン数が入ります。
+終了コードは、`0` 合格、`1` 必須ルールの違反、`2` 検査できなかった、`3` 要目視です。`3` でもJSONと画像は正常に出力されています。変換ログは `--verbose` で標準エラーに表示できます。レポートの `usage` に、実際に使ったトークン数が入ります。
 
 ## 送るもの、送らないもの
 
