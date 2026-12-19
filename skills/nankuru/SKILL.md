@@ -40,6 +40,9 @@ python3 "$NK/scripts/nankuru.py" render deck.pptx --pages 3,5 --format png --out
 └── nankuru-work/
     ├── original/deck.pptx    最初の依頼の前の版
     └── 20261206-213000/
+        ├── source.json       開始時の資料と作業フォルダのパス、照合用のハッシュ値
+        ├── base.sha256       開始時の資料のハッシュ値
+        ├── base.pptx.bak     開始時の版（初版と異なる場合のみ）
         ├── request.md        依頼内容
         └── deck.pptx         作業中の版
 ```
@@ -59,3 +62,7 @@ python3 "$NK/scripts/nankuru.py" render deck.pptx --pages 3,5 --format png --out
    ```
 
 `finish` は作業中にルートの資料が書き換えられていると止まる。上書きせず、ユーザーにどちらを残すか聞く。
+
+`start` は資料ごとに初版を `original/` に保存する。作業中は資料名とフォルダの場所を変えず、バックアップや開始時の記録をそのまま残す。リンク先の資料は直接扱わず、実ファイルを指定する。
+
+旧形式で `source.json` がない場合は、反映先を確認できないため `finish` は停止する。旧作業版を残したままルートの資料と比較し、ルートの資料で `work start` をやり直す。必要な修正だけを新しい作業版に移し、再度確認を受けてから `work finish` を実行する。

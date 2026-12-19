@@ -112,6 +112,12 @@ def canonical_rules(path, rules):
 
 def change_rules(args, operation):
     path = args.rules
+    if operation == "remove":
+        if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
+            raise ValueError(f"削除対象には共有されていない通常のルールファイルを指定してください: {path}")
+        receipt = path.with_name(path.name + ".approved.sha256")
+        if receipt.is_symlink() or (receipt.exists() and (not receipt.is_file() or receipt.stat().st_nlink != 1)):
+            raise ValueError(f"承認ファイルが不正です: {receipt}")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(DRAFT, encoding="utf-8")
@@ -524,53 +530,113 @@ def render(args):
             print(subset)
 
 
+def work_file(path, *, optional=False):
+    if path.is_symlink() or (not path.is_file() and (not optional or path.exists())):
+        raise ValueError(f"通常のファイルを指定してください: {path}")
+    return path
+
+
+def work_directory(path, *, create=False):
+    if path.is_symlink():
+        raise ValueError(f"リンク先のフォルダは使えません: {path}")
+    if create:
+        path.mkdir(exist_ok=True)
+    if not path.is_dir():
+        raise ValueError(f"フォルダがありません: {path}")
+    return path
+
+
+def work_digest(path):
+    return hashlib.sha256(work_file(path).read_bytes()).hexdigest()
+
+
 def work_start(args):
-    deck = Path(args.deck)
-    root = deck.resolve().parent
-    work_root = root / "nankuru-work"
-    (root / "img").mkdir(exist_ok=True)
-    work_root.mkdir(exist_ok=True)
+    deck = work_file(Path(args.deck))
+    if deck.suffix.lower() != ".pptx":
+        raise ValueError("PPTXを指定してください")
+    root = work_directory(deck.absolute().parent).resolve()
+    deck = root / deck.name
+    request = args.request
+    if request is None:
+        request = work_file(Path(args.request_file)).read_text(encoding="utf-8")
+    data = deck.read_bytes()
+    base = hashlib.sha256(data).hexdigest()
+    work_directory(root / "img", create=True)
+    work_root = work_directory(root / "nankuru-work", create=True)
+    original = work_directory(work_root / "original", create=True)
+    backup = work_file(original / deck.name, optional=True)
+    if not backup.exists():
+        # Publish only a complete copy, without overwriting an existing first version.
+        with tempfile.TemporaryDirectory(dir=original) as tmp:
+            staged = Path(tmp) / "backup"
+            staged.write_bytes(data)
+            shutil.copymode(deck, staged)
+            os.link(staged, backup)
+    first = work_digest(backup)
     stamp = datetime.now()
     wdir = work_root / stamp.strftime("%Y%m%d-%H%M%S")
-    if wdir.exists():
+    if wdir.exists() or wdir.is_symlink():
         raise ValueError("同名の作業フォルダが既に存在します")
     wdir.mkdir()
-    original = work_root / "original"
-    if not original.exists():
-        original.mkdir()
-        shutil.copy2(deck, original / deck.name)
+    if first != base:
+        (wdir / "base.pptx.bak").write_bytes(data)
     dest = wdir / deck.name
-    shutil.copy2(deck, dest)
-    request = args.request if args.request is not None else Path(args.request_file).read_text(encoding="utf-8")
+    dest.write_bytes(data)
+    shutil.copymode(deck, dest)
     (wdir / "request.md").write_text(
         f"# 修正依頼 {stamp:%Y-%m-%d %H:%M}\n\n{request}\n", encoding="utf-8")
-    (wdir / "base.sha256").write_text(
-        hashlib.sha256(deck.read_bytes()).hexdigest() + "\n", encoding="ascii")
+    (wdir / "base.sha256").write_text(base + "\n", encoding="ascii")
+    # Use the spelling returned by the filesystem, including Unicode normalization.
+    stored_name = next(p.name for p in wdir.iterdir() if p.suffix.lower() == ".pptx")
+    metadata = {"deck": str(root / stored_name), "workdir": str(wdir), "base": base, "original": first}
+    (wdir / "source.json").write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
     print(dest)
 
 
 def work_finish(args):
-    wdir = Path(args.workdir)
-    base = (wdir / "base.sha256").read_text(encoding="ascii").strip()
-    decks = sorted(p for p in wdir.iterdir() if p.is_file() and p.suffix.lower() == ".pptx")
+    wdir = Path(args.workdir).absolute()
+    if wdir.parent.name != "nankuru-work" or not re.fullmatch(r"[0-9]{8}-[0-9]{6}", wdir.name):
+        raise ValueError("作業フォルダの場所または名前が不正です")
+    root = work_directory(wdir.parent.parent).resolve()
+    work_directory(wdir.parent)
+    wdir = work_directory(wdir).resolve()
+    finished = work_file(wdir / "finished.sha256", optional=True)
+    if finished.exists():
+        raise ValueError("この作業フォルダは完了済みです")
+    source = wdir / "source.json"
+    if not source.exists():
+        raise ValueError("開始時の記録がありません。旧作業版とルートの資料を比較し、"
+                         "ルートの資料で work start をやり直して新しい作業版に修正を移してください")
+    metadata = json.loads(work_file(source).read_text(encoding="utf-8"))
+    base = work_file(wdir / "base.sha256").read_text(encoding="ascii").strip()
+    decks = [p for p in wdir.iterdir() if p.suffix.lower() == ".pptx"]
     if len(decks) != 1:
         raise ValueError("作業フォルダ内のPPTXが1つではありません")
-    work_deck = decks[0]
-    if (wdir / "finished.sha256").exists():
-        raise ValueError("この作業フォルダは完了済みです")
-    root = wdir.resolve().parent.parent
+    work_deck = work_file(decks[0])
     root_deck = root / work_deck.name
-    if root_deck.exists() and hashlib.sha256(root_deck.read_bytes()).hexdigest() != base:
-        raise ValueError("開始後にルートの資料が変更されています")
-    shutil.copy2(work_deck, root_deck)
-    changelog = root / "変更履歴.md"
+    if (not isinstance(metadata, dict) or metadata.get("deck") != str(root_deck)
+            or metadata.get("workdir") != str(wdir) or metadata.get("base") != base):
+        raise ValueError("作業フォルダまたは資料が開始時の記録と一致しません")
+    original = work_directory(wdir.parent / "original") / root_deck.name
+    changelog = work_file(root / "変更履歴.md", optional=True)
+    if changelog.exists() and changelog.stat().st_nlink != 1:
+        raise ValueError("変更履歴が他のファイルと共有されています")
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        staged = Path(tmp) / "revision"
+        shutil.copy2(work_deck, staged)
+        digest = work_digest(staged)
+        first = work_digest(original)
+        if first != metadata.get("original") or (first != base and work_digest(wdir / "base.pptx.bak") != base):
+            raise ValueError("バックアップが開始時の記録と一致しません")
+        if work_digest(root_deck) != base:
+            raise ValueError("開始後にルートの資料が変更されています")
+        os.replace(staged, root_deck)
     if not changelog.exists():
         changelog.write_text("# 変更履歴\n", encoding="utf-8")
     with changelog.open("a", encoding="utf-8") as f:
         f.write(f"\n## {datetime.now():%Y-%m-%d %H:%M}\n\n- {args.note}\n"
                 f"- 作業フォルダ: nankuru-work/{wdir.name}\n")
-    (wdir / "finished.sha256").write_text(
-        hashlib.sha256(work_deck.read_bytes()).hexdigest() + "\n", encoding="ascii")
+    finished.write_text(digest + "\n", encoding="ascii")
     print(root_deck)
 
 
