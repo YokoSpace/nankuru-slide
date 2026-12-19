@@ -128,7 +128,7 @@ class Rest(unittest.TestCase):
 
     def test_poll_deadline(self):
         self.server.responses.append((202, {"id": JOB, "state": "queued"}))
-        with patch.object(rest.time, "monotonic", side_effect=[0, 361]):
+        with patch.object(rest.time, "monotonic", side_effect=[0, rest.conversion.REST_JOB_TIMEOUT]):
             with self.assertRaisesRegex(ValueError, "タイムアウト"):
                 rest.Client().convert(self.deck, self.root / "out")
         self.assertEqual(len(self.server.calls), 2)

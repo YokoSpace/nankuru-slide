@@ -97,7 +97,7 @@ class Client:
         if not isinstance(identity, str) or not re.fullmatch("[0-9a-f]{32}", identity):
             raise ValueError(INVALID)
         path = "/jobs/" + identity
-        deadline = time.monotonic() + 360
+        deadline = time.monotonic() + conversion.REST_JOB_TIMEOUT
         while True:
             if job.get("id") != identity:
                 raise ValueError(INVALID)

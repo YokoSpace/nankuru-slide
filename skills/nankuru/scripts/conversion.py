@@ -12,6 +12,9 @@ from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
 
+# 一部のShigure構成では変換時間に加え、VMの起動・停止を待つ。
+REST_JOB_TIMEOUT = 610
+
 def slide_count(deck):
     # The presentation order includes hidden slides and excludes orphan slide files.
     with ZipFile(deck) as archive:
@@ -71,7 +74,7 @@ def run(script, *args, timeout=None):
         args = (*args, *("both", "150")[len(args)-2:], default_backend())
     if timeout is None:
         backend = args[4] if len(args) > 4 else "local"
-        timeout = {"rest": 480, "windows": 420, "windows-ssh": 480}.get(backend, 300)
+        timeout = {"rest": REST_JOB_TIMEOUT + 120, "windows": 420, "windows-ssh": 480}.get(backend, 300)
     root = Path.home() / "Library/Group Containers/UBF8T346G9.Office/tmp_pptx_convert"
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root, prefix="job.") as work:
