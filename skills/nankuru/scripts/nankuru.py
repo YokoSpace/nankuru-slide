@@ -601,7 +601,7 @@ WINDOWS_CONVERTER = Path(__file__).resolve().parents[3] / "services/powerpoint-p
 
 
 def run_converter(deck, out_dir, fmt, dpi, *, verbose=False, backend="local"):
-    if backend != "local" and not WINDOWS_CONVERTER.is_file():
+    if backend in ("windows", "windows-ssh") and not WINDOWS_CONVERTER.is_file():
         raise ValueError("Windows変換にはサービスを含む nankuru-slide リポジトリが必要です")
     try:
         subprocess.run(["bash", str(CONVERTER), str(deck), str(out_dir), fmt, str(dpi), backend],
@@ -639,6 +639,14 @@ def doctor(args):
         converter = subprocess.run(["bash", str(CONVERTER), "--doctor"], check=True,
                                    capture_output=True, text=True).stdout.strip()
         converter_hint = "PowerPoint または LibreOffice が必要"
+    elif backend == "rest":
+        try:
+            probe = subprocess.run([sys.executable, CONVERTER.with_name("rest_converter.py"), "--doctor"],
+                                   capture_output=True, text=True, timeout=12)
+            converter = probe.stdout.strip() if probe.returncode == 0 else None
+            converter_hint = probe.stderr.strip() or "REST 診断失敗"
+        except subprocess.TimeoutExpired:
+            converter, converter_hint = None, "REST 診断タイムアウト"
     elif backend == "windows":
         converter = backend if WINDOWS_CONVERTER.is_file() and sys.platform.startswith("linux") and can_import("pymupdf") else None
         converter_hint = "Linux上のWindows変換サービスとPyMuPDFが必要"
@@ -968,8 +976,8 @@ def main():
                        help="変換ログを標準エラーに表示")
 
     def add_backend(p):
-        p.add_argument("--backend", choices=("local", "windows", "windows-ssh"), default="local",
-                       help="変換エンジン（既定: local）")
+        p.add_argument("--backend", choices=("auto", "rest", "local", "windows", "windows-ssh"), default="auto",
+                       help="変換エンジン（既定: REST 設定時は rest、未設定なら local）")
 
     for cmd, label in (("init", "ルール案を作成"), ("approve", "確認済みルールを承認"),
                        ("check", "スライドを検査しJSONを出力")):
@@ -1030,6 +1038,9 @@ def main():
     p.add_argument("--note")
     p.add_argument("--workdir", type=Path, default=Path("nankuru-work"))
     args = parser.parse_args()
+    if getattr(args, "backend", None) == "auto":
+        from conversion import default_backend
+        args.backend = default_backend()
     if args.command in ("doctor", "check"):
         args.provider = args.provider or os.environ.get("NANKURU_PROVIDER", "gemini")
         if args.provider not in ROUTES:

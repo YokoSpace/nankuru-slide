@@ -34,7 +34,7 @@ Pythonの依存は uv で作業用の仮想環境に入れ、システムのPyth
 
 ## uvでローカル環境を準備する
 
-- Python 3.10以上と、PowerPoint for Mac または LibreOffice が必要です。PDFの画像化には Poppler の `pdftoppm` または `pymupdf` を使います。
+- Python 3.10以上と、下記のREST変換環境または端末上のPowerPoint for Mac / LibreOffice が必要です。PDFの画像化には Poppler の `pdftoppm` または `pymupdf` を使います。
 - Jevを使う場合は、画像の縦横をAPIの制限に収めるため `Pillow` も必要です。テスト一式を実行するときも `Pillow` を入れてください。Geminiの通常実行には不要です。
 - 次は macOS / Linux の例です。`uv --version` が見つからなければ、[uvの公式インストール手順](https://docs.astral.sh/uv/getting-started/installation/)を使ってください。PowerPointやLibreOfficeはuvではインストールされません。
 
@@ -51,6 +51,30 @@ uv pip install --python "$PY" Pillow
 ```
 
 資料ごとに元のPPTXの親フォルダ（新規なら保存予定先）で実行します。別のシェルでも同じ `PY` と `NANKURU_PROVIDER` を設定してください。`--provider` はそのコマンドだけ環境変数より優先されます。
+
+## REST変換を使う
+
+[powerpoint-pdf-server](https://github.com/YokoSpace/powerpoint-pdf-server) が稼働していれば、Skillだけで変換できます。**設定すると `render` と `check` は、ページを指定してもPPTX全体を変換先に送ります。** 送信できる資料だけに使ってください。変換を端末内に限る場合は `--backend local` を指定します。検査画像のAIへの送信設定は別です。
+
+1. 別の端末ウィンドウで次を実行し、トンネルを開いたままにします。`__shigure` は接続先のSSHエイリアスです。ポート転送に失敗したら先に原因を確認してください。
+
+   ```sh
+   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8766:127.0.0.1:8766 __shigure
+   ```
+
+2. 発行済みのBearerトークンだけを本人専用のファイル（権限600）に1行で保存します。値をコマンドやログに書かず、次の例ではファイルの絶対パスだけを指定します。
+
+   ```sh
+   export NANKURU_REST_URL=http://127.0.0.1:8766
+   export NANKURU_REST_TOKEN_FILE="$HOME/.config/nankuru/rest.token"
+   "$PY" "$SKILL/scripts/nankuru.py" doctor --backend rest
+   ```
+
+`doctor` は資料を送らず、認証付きで `/ready` を確認します。変換ツール欄で結果を確認してください。AIキーなどの診断も別途行います。HTTP 503 や保留は受付停止を示します。管理者に稼働状況を確認してください。
+
+`--backend auto` が既定です。上の2変数が両方とも未設定なら端末内で変換します。設定不足や接続失敗では停止し、自動で別の変換先を使うことはありません。`--backend rest` はREST専用です。URLは `http://127.0.0.1:ポート番号` のみ利用できます。
+
+PPTXとPDFの上限はそれぞれ16 MiBです。待機は約6分で打ち切ります。非表示を含む全スライドとPDFのページ数が一致したらサーバーにジョブ削除を要求します。中断時や削除失敗時には資料がサーバーに残る場合があります。
 
 ## Windows VMのPowerPointでPDFに印刷する
 

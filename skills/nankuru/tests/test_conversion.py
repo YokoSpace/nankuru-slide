@@ -58,7 +58,7 @@ class Conversion(unittest.TestCase):
             exe.write_text("#!/bin/bash\n" + body + "\n")
             exe.chmod(0o755)
         result = subprocess.run(["bash", SCRIPTS / "pptx_convert.sh", self.deck,
-                                 self.root / "out", "both"], capture_output=True,
+                                 self.root / "out", "both", "150", "local"], capture_output=True,
                                 env={**os.environ, "HOME": str(self.root),
                                      "PATH": f"{self.root}:{os.environ['PATH']}"})
         self.assertNotEqual(result.returncode, 0)

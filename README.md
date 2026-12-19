@@ -91,10 +91,11 @@ AIエージェントに頼むときは、`/nankuru` に続けて普通に話し�
 
 | 環境 | PPTXからPDFへの変換 |
 | --- | --- |
+| REST設定済みの端末（優先） | [同梱クライアントとSSHトンネル](skills/nankuru/references/setup-ja.md#rest変換を使う)でWindows版PowerPointを利用 |
 | macOS | PowerPoint for Mac または LibreOffice |
 | Linux | LibreOffice |
 | Windows ネイティブ | Bash版CLIの直接実行は対象外 |
-| Linux上のWindows VM | [別サービス](services/powerpoint-pdf/README.md)でPowerPoint印刷。CLIからの自動呼び出しはなし |
+| Linux上のWindows VM | [別サービス](services/powerpoint-pdf/README.md)でPowerPoint印刷（明示指定の `--backend windows` または `windows-ssh`） |
 
 LinuxサーバーからWindows VM内のPowerPointでPDFを作るには、[PowerPoint PDF変換のセットアップ手順](services/powerpoint-pdf/README.md)を参照してください。
 
