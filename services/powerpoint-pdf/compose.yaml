@@ -30,7 +30,7 @@ services:
     volumes:
       - ./.runtime/windows.iso:/boot.iso:ro
       - ./.runtime/windows:/storage
-      - ./oem:/oem:ro
+      - ./.runtime/oem:/oem:ro
     restart: unless-stopped
     stop_grace_period: 2m
 
@@ -41,7 +41,7 @@ services:
     user: "${NANKURU_UID:-1000}:${NANKURU_GID:-1000}"
     volumes:
       - ./bridge.py:/app/bridge.py:ro
-      - ./windows:/app/windows:ro
+      - ./.runtime/oem/worker.token:/app/worker.token:ro
       - ./.runtime/odt.exe:/app/odt.exe:ro
       - ./.runtime/jobs:/jobs
     restart: unless-stopped

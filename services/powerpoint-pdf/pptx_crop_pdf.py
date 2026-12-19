@@ -1,24 +1,48 @@
 """Resize Microsoft Print to PDF output to the original PPTX slide dimensions."""
 
 import argparse
+import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
+from zlib import error as ZlibError
+
+
+MAX_PAGES = 500
+MAX_FILE = 256 * 1024**2
+MAX_XML = 4 * 1024**2
+
+
+def read_layout(pptx):
+    if pptx.stat().st_size > MAX_FILE:
+        raise ValueError("PPTXは256 MiB以内にしてください。")
+    try:
+        with ZipFile(pptx) as deck:
+            entries = deck.infolist()
+            if (len(entries) > 20000 or sum(item.file_size for item in entries) > 1024**3
+                    or len(set(deck.namelist())) != len(entries)):
+                raise ValueError("PPTXの展開サイズ、項目数または項目名が不正です。")
+            with deck.open("ppt/presentation.xml") as stream:
+                xml = stream.read(MAX_XML + 1)
+            if len(xml) > MAX_XML or b"<!DOCTYPE" in xml or b"\x00" in xml:
+                raise ValueError("PPTXの定義XMLが大きすぎるか、未対応の形式です。")
+            root = ElementTree.fromstring(xml)
+        count = len(root.findall("{*}sldIdLst/{*}sldId"))
+        size = root.find("{*}sldSz")
+        width = int(size.attrib["cx"])
+        height = int(size.attrib["cy"])
+    except (BadZipFile, ElementTree.ParseError, AttributeError, RuntimeError, LookupError, ZlibError, EOFError) as exc:
+        raise ValueError("PPTXからスライド情報を取得できません。") from exc
+    if not 1 <= count <= MAX_PAGES:
+        raise ValueError(f"非表示を含めて1～{MAX_PAGES}枚のスライドが必要です。")
+    if not all(914400 <= value <= 56 * 914400 for value in (width, height)):
+        raise ValueError("スライドの各辺は1～56インチにしてください。")
+    return width / 12700, height / 12700, count
 
 
 def read_slide_size(pptx):
-    try:
-        with ZipFile(pptx) as deck:
-            root = ElementTree.fromstring(deck.read("ppt/presentation.xml"))
-        slide_size = root.find("{*}sldSz")
-        if slide_size is not None:
-            width = int(slide_size.attrib["cx"])
-            height = int(slide_size.attrib["cy"])
-            if width > 0 and height > 0:
-                return width / 12700, height / 12700  # EMU per PDF point
-    except (BadZipFile, ElementTree.ParseError, KeyError, ValueError, OverflowError):
-        pass
-    raise ValueError(f"PPTXからスライドの寸法を取得できません。 {pptx}")
+    return read_layout(pptx)[:2]
 
 
 def slide_bounds(page, width, height):
@@ -50,23 +74,23 @@ def slide_bounds(page, width, height):
 
 
 def crop_printed_pdf(pptx, printed_pdf, output_pdf, pymupdf):
-    width, height = read_slide_size(pptx)
+    width, height, count = read_layout(pptx)
+    if printed_pdf.stat().st_size > MAX_FILE:
+        raise ValueError("印刷PDFが256 MiBを超えています。")
     with pymupdf.open(printed_pdf) as source, pymupdf.open() as result:
-        if (not source.is_pdf or not source.page_count
+        if (not source.is_pdf or source.page_count != count
                 or (source.metadata or {}).get("producer") != "Microsoft: Print To PDF"):
-            raise ValueError("Microsoft Print to PDFで印刷したPDFを指定してください。")
+            raise ValueError("非表示を含む全スライドをMicrosoft Print to PDFで印刷してください。")
         for page in source:
             bounds = slide_bounds(page, width, height)
             target = result.new_page(width=width, height=height)
             target.show_pdf_page(target.rect, source, page.number, clip=bounds, keep_proportion=False)
-        pdf_bytes = result.tobytes(garbage=4, deflate=True)
-    stream = output_pdf.open("xb")
-    try:
-        with stream:
-            stream.write(pdf_bytes)
-    except OSError:
-        output_pdf.unlink()
-        raise
+        with TemporaryDirectory(dir=output_pdf.parent) as folder:
+            staged = Path(folder) / "result.pdf"
+            result.save(staged, garbage=3, deflate=True)
+            if staged.stat().st_size > MAX_FILE:
+                raise ValueError("出力PDFが256 MiBを超えています。")
+            os.link(staged, output_pdf)  # Atomic publication without overwriting.
 
 
 def main():

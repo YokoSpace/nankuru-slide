@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $InputPptx,
     [Parameter(Mandatory = $true)]
-    [string] $OutputPdf
+    [string] $OutputPdf,
+    [string] $OwnerFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,7 +77,7 @@ if ($defaultPrinter.Name -ne $printer -or $defaultPrinter.DriverName -ne $printe
 }
 
 $jobId = [Guid]::NewGuid().ToString('N')
-$workDir = Join-Path ([IO.Path]::GetTempPath()) "nankuru-$jobId"
+$workDir = Join-Path $outputDir "nankuru-$jobId"
 $stagedPdf = Join-Path $outputDir ".nankuru-$jobId.tmp"
 $powerPoint = $null
 $process = $null
@@ -108,6 +109,10 @@ try {
             throw 'Could not identify the PowerPoint process started for this conversion.'
         }
         $process = $instances[0]
+        if ($OwnerFile) {
+            [IO.File]::WriteAllText("$OwnerFile.tmp", "$($process.Id) $($process.StartTime.ToUniversalTime().Ticks)")
+            [IO.File]::Move("$OwnerFile.tmp", $OwnerFile)
+        }
         $powerPoint.AutomationSecurity = 3  # msoAutomationSecurityForceDisable
         # msoTrue, msoFalse, msoTrue: read-only, named, with a window.
         $presentation = $powerPoint.Presentations.Open($deckCopy, -1, 0, -1)
@@ -117,6 +122,7 @@ try {
         if ($presentation.PrintOptions.OutputType -ne 1) {
             throw 'Save this presentation with the Full Page Slides print layout before converting.'
         }
+        $presentation.PrintOptions.PrintHiddenSlides = -1
         $presentation.PrintOut(1, $presentation.Slides.Count, $printedPdf, 1, -1)
         Wait-PrintedPdf $printedPdf
     } finally {

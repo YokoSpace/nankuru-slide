@@ -17,5 +17,5 @@
     </Product>
   </Add>
   <Display Level="None" AcceptEULA="TRUE" />
-  <Updates Enabled="FALSE" />
+  <Updates Enabled="TRUE" />
 </Configuration>

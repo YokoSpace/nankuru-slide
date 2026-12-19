@@ -30,6 +30,8 @@ def verify_case(name, width, height, root):
     deck.slide_height = Inches(height)
     deck.slides.add_slide(deck.slide_layouts[6])
     slide = deck.slides.add_slide(deck.slide_layouts[6])
+    if name == "square":
+        slide._element.set("show", "0")  # Hidden slides retain their original page number.
     marker_size = Inches(0.2)
     for x, y in [(0, 0), (deck.slide_width - marker_size, deck.slide_height - marker_size)]:
         marker = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, x, y, marker_size, marker_size)
