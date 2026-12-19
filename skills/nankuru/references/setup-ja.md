@@ -1,12 +1,12 @@
 # nankuru の導入
 
-**おすすめはGeminiです。** Googleのキーは、一次判定のGemini Decisionにだけ使います。料金は入力100万トークンあたり$0.10で、8枚の資料で約$0.001でした。Googleの設定をせずに試したい方は、[OpenCodeの無料モデル](#opencodeの無料モデルで試す)を選んでください。
+**おすすめはGeminiです。** Googleのキーは、一次判定のGemini Decisionにだけ使います。最新の料金は[Googleの料金表](https://aistudio.google.com/docs/pricing)で確認できます。Googleの設定をせずに試したい方は、[OpenCodeの無料モデル](#opencodeの無料モデルで試す)を選んでください。
 
 疑わしい項目を詳しく見る「通常モデル」は、標準ではClaude CodeやCodexなどのエージェント自身のモデルです。Geminiのキーで通常モデルを呼ぶのは、`--detail gemini` を指定したときだけです。
 
 | 一次判定 | 必要なもの | 疑わしい項目（標準） |
 | --- | --- | --- |
-| Gemini Decision 1（標準） | `GEMINI_API_KEY` | エージェントか人が画像を見る |
+| Gemini Decision 2（標準） | `GEMINI_API_KEY` | エージェントか人が画像を見る |
 | OpenCodeのJev 1.13 Free | `OPENCODE_API_KEY` | 同上。Googleには送らない |
 | TypeSafeのJev 1.14 | `TYPESAFE_API_KEY` | 同上。Googleには送らない |
 

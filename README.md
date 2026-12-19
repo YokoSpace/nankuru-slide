@@ -8,7 +8,7 @@ https://github.com/user-attachments/assets/6ce7d2f5-be77-4b87-9510-1944f9ea1b2a
 
 文字のはみ出し、要素の重なり、入力し忘れた仮の文言、不要な英語。こうした問題は、スライドを画像にしないと見つかりません。画像を読める通常のAIに全ページを見せる方法が一般的ですが、問題のないページにも毎回講評を書かせることになります。下の実測では、通常モデルだけで検査した費用の64%が、この講評の出力トークンでした。
 
-[Gemini Decision 1](https://aistudio.google.com/docs/decisions-api)は、「この画像はルールを満たすか」という質問に確率だけを返します。文章を書かないので出力トークンは0です。
+[Gemini Decision 2](https://aistudio.google.com/docs/decisions-api)は、「この画像はルールを満たすか」という質問に確率だけを返します。文章を書かないので出力トークンは0です。
 
 nankuruは次の順に検査します。
 
@@ -24,11 +24,11 @@ nankuruは次の順に検査します。
 | CLIだけで使う | OpenCode経由のDeepSeek V4.1 Flash Free（`--detail opencode`） | 無料（期間限定） |
 | CLIでGeminiに任せる | Gemini Flash（`--detail gemini`） | GeminiのAPI料金 |
 
-Geminiのキーは、標準ではDecisionにしか使いません。Decisionの料金は入力100万トークンあたり$0.10で、8枚の検査で約$0.001でした。
+Geminiのキーは、標準ではDecisionにしか使いません。
 
 ## 実測：費用56%減、見つけた違反は同じ
 
-架空の図書館資料8枚を、3つのルールで検査しました。全ページを通常モデルで見た場合と比べています。
+旧モデルのGemini Decision 1で、架空の図書館資料8枚を、3つのルールで検査しました。全ページを通常モデルで見た場合と比べています。
 
 | | 通常モデルだけで全ページ | nankuru |
 | --- | ---: | ---: |

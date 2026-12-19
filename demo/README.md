@@ -24,7 +24,7 @@
 
 ## 費用の内訳
 
-単価は100万トークンあたり、Decisionの入力 $0.10、Flashの入力 $0.75、Flashの出力 $3.75 です（[Googleの料金表](https://aistudio.google.com/docs/pricing)、2026年12月31日までの有料枠）。
+この実測の一次判定にはGemini Decision 1を使いました。単価は100万トークンあたり、Decisionの入力 $0.10、Flashの入力 $0.75、Flashの出力 $3.75 です（[Googleの料金表](https://aistudio.google.com/docs/pricing)、2026年12月31日までの有料枠）。
 
 | | Flashだけで全ページ | nankuru |
 | --- | ---: | ---: |

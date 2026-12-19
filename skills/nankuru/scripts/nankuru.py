@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-DECISION = "gemini-decision-1"
+DECISION = "gemini-decision-2"
 REVIEW_MODEL = "gemini-3.8-flash"
 OPENCODE_MODEL = "opencode/deepseek-v4.1-flash-free"
 AUTO_PASS = 0.80

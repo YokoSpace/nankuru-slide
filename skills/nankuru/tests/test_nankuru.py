@@ -46,6 +46,12 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 nankuru.load_rules(path)
 
+    def test_default_decision_model(self):
+        response = {"answers": {k: {"noul": 1.0} for k in self.rules}}
+        with patch.object(nankuru, "post", return_value=response) as api:
+            nankuru.screen("img", self.rules, "key")
+        self.assertEqual(api.call_args.args[1]["model"], "gemini-decision-2")
+
     def test_pass_boundary_never_calls_detail(self):
         response = {"answers": {k: {"noul": 0.8} for k in self.rules}}
         with patch.object(nankuru, "post", side_effect=[response]) as api:
