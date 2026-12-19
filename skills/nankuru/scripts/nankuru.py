@@ -512,7 +512,8 @@ def check(args):
     else:  # agent: ページ画像を保存して呼び出し元のエージェントに委ねる
         image_dir = Path(args.images) / (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex)
     with tempfile.TemporaryDirectory(prefix="nankuru-") as tmp:
-        run_converter(args.deck, tmp, "png", 150, verbose=getattr(args, "verbose", False))
+        run_converter(args.deck, tmp, "png", 150, verbose=getattr(args, "verbose", False),
+                      backend=getattr(args, "backend", "local"))
         pages = {int(p.stem.split("-")[1]): p for p in Path(tmp).glob("slide-*.png")}
         if not pages or sorted(pages) != list(range(1, len(pages) + 1)):
             raise ValueError("変換後のページが空または不連続です")
@@ -571,6 +572,7 @@ def check(args):
     usage = summarize_usage(usages)
     print(json.dumps({"status": status, "pages_checked": selected, "rendered_pages": len(pages),
                       "rules_sha256": digest, "decision_provider": provider,
+                      "conversion_backend": getattr(args, "backend", "local"),
                       "decision_model": decision_model, "auto_pass": auto_pass,
                       "detail_provider": detail,
                       "detail_model": detail_model,
@@ -589,9 +591,14 @@ def total(values):
 CONVERTER = Path(__file__).with_name("pptx_convert.sh")
 
 
-def run_converter(deck, out_dir, fmt, dpi, *, verbose=False):
+WINDOWS_CONVERTER = Path(__file__).resolve().parents[3] / "services/powerpoint-pdf/client.py"
+
+
+def run_converter(deck, out_dir, fmt, dpi, *, verbose=False, backend="local"):
+    if backend != "local" and not WINDOWS_CONVERTER.is_file():
+        raise ValueError("Windows変換にはサービスを含む nankuru-slide リポジトリが必要です")
     try:
-        subprocess.run(["bash", str(CONVERTER), str(deck), str(out_dir), fmt, str(dpi)],
+        subprocess.run(["bash", str(CONVERTER), str(deck), str(out_dir), fmt, str(dpi), backend],
                        env={**os.environ, "NANKURU_PYTHON": sys.executable},
                        stdout=subprocess.DEVNULL, stderr=None if verbose else subprocess.PIPE,
                        check=True)
@@ -689,7 +696,7 @@ def render(args):
     with tempfile.TemporaryDirectory(prefix="nankuru-") as tmp:
         pdf_only = args.format == "pdf"
         run_converter(deck, tmp, "pdf" if pdf_only else "both", args.dpi,
-                      verbose=getattr(args, "verbose", False))
+                      verbose=getattr(args, "verbose", False), backend=getattr(args, "backend", "local"))
         pdfs = sorted(Path(tmp).glob("*.pdf"))
         if not pdfs:
             raise ValueError("PDFが生成されませんでした")
@@ -941,6 +948,10 @@ def main():
         p.add_argument("--verbose", action="store_true", default=argparse.SUPPRESS,
                        help="変換ログを標準エラーに表示")
 
+    def add_backend(p):
+        p.add_argument("--backend", choices=("local", "windows", "windows-ssh"), default="local",
+                       help="変換エンジン（既定: local）")
+
     for cmd, label in (("init", "ルール案を作成"), ("approve", "確認済みルールを承認"),
                        ("check", "スライドを検査しJSONを出力")):
         p = sub.add_parser(cmd, help=label, epilog=exits if cmd == "check" else None)
@@ -949,6 +960,7 @@ def main():
             p.add_argument("--page", type=int, help="指定したPDFページだけを送信")
             add_provider(p)
             add_verbose(p)
+            add_backend(p)
             p.add_argument("--detail", choices=("agent", "opencode", "gemini"), default=None,
                            help="二次判定（既定: agent＝画像を保存して呼び出し元に委ねる）")
             p.add_argument("--decision-model", help="一次判定モデルID")
@@ -965,6 +977,7 @@ def main():
     add_provider(sub.add_parser("doctor", help="選んだ一次判定の環境を診断"))
     p = sub.add_parser("render", help="PNGやPDFを出力")
     add_verbose(p)
+    add_backend(p)
     p.add_argument("deck", type=Path)
     p.add_argument("--out", type=Path, required=True, help="出力先フォルダ")
     p.add_argument("--pages", help="例: 2,5-7（既定: 全ページ）")

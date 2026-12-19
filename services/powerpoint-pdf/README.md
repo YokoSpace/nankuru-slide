@@ -41,6 +41,15 @@ python3 client.py deck.pptx deck.pdf --backend windows
 NANKURU_WINDOWS_SSH_HOST=converter python3 client.py deck.pptx deck.pdf --backend windows-ssh
 ```
 
+リポジトリのルートから、通常のCLIでも `render` と `check` にバックエンドを指定できます。
+
+```bash
+./nankuru render deck.pptx --out preview --backend windows
+NANKURU_WINDOWS_SSH_HOST=converter ./nankuru check deck.pptx --backend windows-ssh
+```
+
+既定の `local` は PowerPoint for Mac または LibreOffice を使います。Windowsバックエンドはリポジトリに含まれる変換クライアントを使うため、Skill単体の配布には含まれません。
+
 遠隔利用では、Linux 側で非対話 SSH の PATH に次の内容の実行ファイル `nankuru-powerpoint-pdf` を用意します。パスは配置先に合わせてください。Python 環境には convert.py と同じ PyMuPDF を用意します。
 
 ```sh

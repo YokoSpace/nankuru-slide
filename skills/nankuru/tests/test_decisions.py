@@ -47,7 +47,7 @@ class Decisions(unittest.TestCase):
             self.assertEqual(api.call_args.args[1]["model"], "other")
 
     def test_resume(self):
-        def render(deck, tmp, fmt, dpi, *, verbose=False):
+        def render(deck, tmp, fmt, dpi, *, verbose=False, backend="local"):
             for page in (1, 2):
                 Path(tmp, f"slide-{page}.png").write_bytes(images[page])
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # 使い方:
-#   ./pptx_convert.sh <input.pptx> <output_dir> [pdf|png|both] [dpi]
+#   ./pptx_convert.sh <input.pptx> <output_dir> [pdf|png|both] [dpi] [local|windows|windows-ssh]
 # 例:
 #   ./pptx_convert.sh ./deck.pptx ./out png 150
 #
@@ -37,7 +37,7 @@ WORK_DIR="$2"
 shift 2
 
 if [ "$#" -lt 2 ]; then
-  echo "Usage: $0 <input.pptx> <output_dir> [pdf|png|both] [dpi]" >&2
+  echo "Usage: $0 <input.pptx> <output_dir> [pdf|png|both] [dpi] [local|windows|windows-ssh]" >&2
   exit 1
 fi
 
@@ -45,6 +45,12 @@ INPUT_FILE="$1"
 OUTPUT_DIR="$2"
 FORMAT="${3:-both}"   # デフォルトは pdf と png 両方出力
 DPI="${4:-150}"       # AIチェック用なら 150dpi で十分（文字が潰れず軽量）
+
+BACKEND="${5:-local}"
+case "$BACKEND" in
+  local|windows|windows-ssh) ;;
+  *) echo "Error: Unknown backend: $BACKEND" >&2; exit 1 ;;
+esac
 
 case "$FORMAT" in
   pdf|png|both) ;;
@@ -92,7 +98,13 @@ PY
 }
 
 # 1. PPTX -> PDF（PowerPoint 優先、無ければ LibreOffice headless）
-if powerpoint_available; then
+if [ "$BACKEND" != local ]; then
+  CLIENT="$(dirname "$0")/../../../services/powerpoint-pdf/client.py"
+  if ! "${NANKURU_PYTHON:-python3}" "$CLIENT" "$WORK_PPTX" "$WORK_PDF" --backend "$BACKEND" >&2; then
+    echo "Error: Windows PowerPoint変換に失敗しました。--verbose で詳細を確認してください。" >&2
+    exit 1
+  fi
+elif powerpoint_available; then
   echo "Converting with Microsoft PowerPoint: $WORK_PPTX" >&2
   osascript - "$WORK_PPTX" "$WORK_PDF" <<'EOF'
 on run argv
