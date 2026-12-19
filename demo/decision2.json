@@ -1,0 +1,298 @@
+{
+  "status": "REVIEW",
+  "pages_checked": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "rendered_pages": 11,
+  "rules_sha256": "61c82c50dd89e2144440b0b48a034b22992017a32c2ccfcf6a3de6d3a2c63be6",
+  "decision_provider": "gemini",
+  "decision_model": "gemini-decision-2",
+  "auto_pass": 0.8,
+  "detail_provider": "agent",
+  "detail_model": null,
+  "reused_pages": [],
+  "http_attempts_this_run": 11,
+  "usage": {
+    "decision_calls": 11,
+    "decision_input_tokens": 15037,
+    "detail_calls": 0,
+    "detail_input_tokens": 0,
+    "detail_output_tokens": 0
+  },
+  "checks": [
+    {
+      "slide": 1,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.9933631386309137,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 1,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9938579476579522,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 1,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.9931604364264718,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 2,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.008019775549429039,
+      "stage": "agent",
+      "verdict": "uncertain"
+    },
+    {
+      "slide": 2,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9940754102404182,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 2,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.9923526034463662,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 3,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.9938737390593669,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 3,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9943270183841171,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 3,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.9939492251632653,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 4,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.9923835613525878,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 4,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9947930989301143,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 4,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.9927205357854642,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 5,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.994070870458535,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 5,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.005451831189113902,
+      "stage": "agent",
+      "verdict": "uncertain"
+    },
+    {
+      "slide": 5,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.9932406465841651,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 6,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.9913829770999071,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 6,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9931664219386959,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 6,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.0029822741347371555,
+      "stage": "agent",
+      "verdict": "uncertain"
+    },
+    {
+      "slide": 7,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.9930821693678694,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 7,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.990983061803309,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 7,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.992294108438957,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 8,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.992455062451235,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 8,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9950163880831012,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 8,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.9937694977526962,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 9,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.006541636904060643,
+      "stage": "agent",
+      "verdict": "uncertain"
+    },
+    {
+      "slide": 9,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.009457456502178762,
+      "stage": "agent",
+      "verdict": "uncertain"
+    },
+    {
+      "slide": 9,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.00413160551687423,
+      "stage": "agent",
+      "verdict": "uncertain"
+    },
+    {
+      "slide": 10,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.992102637891834,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 10,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9952455665947649,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 10,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.994533962095138,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 11,
+      "id": "r1",
+      "severity": "error",
+      "pass_probability": 0.992546894783086,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 11,
+      "id": "r2",
+      "severity": "error",
+      "pass_probability": 0.9943644105852987,
+      "stage": "decision",
+      "verdict": "pass"
+    },
+    {
+      "slide": 11,
+      "id": "r3",
+      "severity": "error",
+      "pass_probability": 0.0036536237001550034,
+      "stage": "agent",
+      "verdict": "uncertain"
+    }
+  ]
+}

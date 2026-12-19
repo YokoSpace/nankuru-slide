@@ -47,10 +47,45 @@ Flashに回ったのは、1枚目と2枚目の未入力文言（どちらも合�
 リポジトリのルートで実行します。資料の生成にはmacOSのヒラギノフォントを使います。
 
 ```sh
+mkdir -p nankuru-work
 uv run demo/make_slides.py                      # demo/library.pptx を作る
 ./nankuru approve demo/rules.md
-./nankuru check demo/library.pptx demo/rules.md > nankuru-work/report.json
+./nankuru check demo/library.pptx demo/rules.md --decision-model gemini-decision-1 --detail gemini > nankuru-work/report.json
 uv run --no-project --with pymupdf python3 demo/flash_only.py demo/library.pptx demo/rules.md > nankuru-work/flash-only.json
 ```
 
 紹介動画は `video/` のRemotionで作っています。`cd demo/video && npm ci && npm run render` で `out/nankuru-intro.mp4` に書き出します。数字は上のJSONから写したもので、レンダリング時にAPIは呼びません。
+
+
+## Decision 2 の一次判定を評価する
+
+[正解表](truth.json)は資料の設計に沿ってページごとに違反IDを列挙しています。記載のないIDは合格です。独立した第三者による採点は行っていません。元の8枚に次の3枚を加えました。
+
+- 9枚目の表には Check と未入力の会場名があり、ページ番号もありません。
+- 10枚目は棒グラフです。9ポイントの注記にある API は許容します。
+- 11枚目は9ポイントの注記に未入力の会場名があります。
+
+[Decision 2 の記録](decision2.json)は LibreOffice で変換した11枚、3ルール、1回分です。画像パスと重複するルール本文を省きました。合格確率が閾値未満なら要目視として集計します。0.70、0.80、0.90 のいずれも違反7件をすべて拾い、誤検出は0件でした。再現率・適合率はともに100%、見逃し率は0%、要目視は7/33項目（21.2%）、5/11ページ（45.5%）です。この標本では閾値の優劣を判断できません。
+
+次の集計はオフラインで動きます。単価は試算用の仮定です。実際の契約単価に合わせて変更してください。
+
+```sh
+python3 demo/evaluate.py demo/decision2.json --thresholds 0.70 0.80 0.90 --usd-per-million 0.10
+python3 demo/evaluate.py demo/report.json
+```
+
+入力15,037トークン、HTTP試行11回、再試行0回で、仮に100万入力トークンあたり0.10ドルなら一次判定は0.0015037ドルです。再試行込みの推計では失敗した各試行も成功時の平均入力と同額と仮定します。請求額は応答だけでは確定できません。二次判定の費用や、前回中断した実行分は含みません。試行数が不明な旧記録や、Geminiの二次判定と試行数が混在する記録では再試行込みの推計は null です。
+
+再測定には Gemini API キーが必要です。要目視ありの終了コードは3です。
+
+```sh
+mkdir -p nankuru-work
+uv run demo/make_slides.py --extended
+./nankuru approve demo/rules.md
+./nankuru check demo/extended.pptx demo/rules.md --decision-model gemini-decision-2 --auto-pass 0.80 --workers 2 --rpm 60 --resume nankuru-work/cache > nankuru-work/d2.json
+python3 demo/evaluate.py nankuru-work/d2.json --usd-per-million 0.10
+```
+
+同じ保存先を指定すると、ページ番号、描画後のPNG、ルール、判定経路、モデル、閾値が一致する完了ページを再利用します。新しく測定するときは保存先を変えるか `--resume` を外してください。保存先にはルール本文や判定根拠が残るため、信頼できる専用フォルダを使ってください。未完了ページは一次判定からやり直します。`usage` は再利用分を含む全ページ、`usage_this_run` は今回の新規分です。
+
+並列数は既定1、最大8です。`--rpm` は一次判定と Gemini 詳細判定を合わせたHTTP送信の開始間隔を制御します。OpenCode CLI 内部の通信は対象外です。HTTP 429、5xx、タイムアウトは最大2回再試行し、Retry-After が120秒を超える場合は停止します。
